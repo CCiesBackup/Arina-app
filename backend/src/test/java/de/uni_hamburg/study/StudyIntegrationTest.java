@@ -1,0 +1,233 @@
+package de.uni_hamburg.study;
+
+import static org.assertj.core.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.http.Cookie;
+import java.nio.file.*;
+import java.time.Instant;
+import java.util.*;
+import java.util.concurrent.*;
+import org.junit.jupiter.api.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.*;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.*;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Testcontainers
+class StudyIntegrationTest {
+    @Container static final PostgreSQLContainer<?> DATABASE = new PostgreSQLContainer<>("postgres:17-alpine");
+    @Autowired MockMvc mvc;
+    @Autowired ObjectMapper json;
+    @Autowired JdbcTemplate db;
+
+    @DynamicPropertySource
+    static void properties(DynamicPropertyRegistry props) {
+        props.add("spring.datasource.url", DATABASE::getJdbcUrl);
+        props.add("spring.datasource.username", DATABASE::getUsername);
+        props.add("spring.datasource.password", DATABASE::getPassword);
+        props.add("study.pdf-font", () -> Files.isRegularFile(Path.of("C:/Windows/Fonts/arial.ttf"))
+                ? "C:/Windows/Fonts/arial.ttf" : "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf");
+    }
+
+    @BeforeEach
+    void reset() {
+        db.update("delete from study_sessions");
+        db.update("update study_settings set explanation_enabled=true, real_mode=false");
+    }
+
+    @Test
+    void flywayAndConcurrentCreationAndAdvancementAreIdempotent() throws Exception {
+        assertThat(db.queryForObject("select count(*) from flyway_schema_history where success", Integer.class)).isPositive();
+        String key = key();
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var first = pool.submit(() -> start(key));
+            var second = pool.submit(() -> start(key));
+            var a = first.get().getResponse().getCookie("STUDY_SESSION");
+            assertThat(second.get().getResponse().getCookie("STUDY_SESSION").getValue()).isEqualTo(a.getValue());
+            assertThat(db.queryForObject("select count(*) from study_sessions", Integer.class)).isEqualTo(1);
+            var view = current(a);
+            var transition1 = pool.submit(() -> advance(a, view, Map.of()));
+            var transition2 = pool.submit(() -> advance(a, view, Map.of()));
+            assertThat(transition1.get().path("step").path("id").asText()).isEqualTo("compensation");
+            assertThat(transition2.get().path("step").path("id").asText()).isEqualTo("compensation");
+            assertThat(db.queryForObject("select count(*) from session_events where event_type='STEP_COMPLETED'", Integer.class)).isEqualTo(1);
+        }
+    }
+
+    @Test
+    void savesDraftAndFinalAnswersRejectsStaleDraftsAndKeepsSettingsSnapshot() throws Exception {
+        var a = start(key()).getResponse().getCookie("STUDY_SESSION");
+        var admin = login();
+        mvc.perform(patch("/api/admin/settings").session(admin).header("X-Study-Proxy", "researcher").header("X-Study-Request", "1")
+                .contentType("application/json").content("{\"explanationEnabled\":false}")).andExpect(status().isOk());
+        var b = start(key()).getResponse().getCookie("STUDY_SESSION");
+        assertThat(current(a).path("total").asInt() - current(b).path("total").asInt()).isEqualTo(10);
+        JsonNode state = current(a);
+        for (int i = 0; i < 3; i++) state = advance(a, state, Map.of());
+        assertThat(state.path("step").path("id").asText()).isEqualTo("identify");
+        mvc.perform(post("/api/study/session/advance").cookie(a).header("X-Study-Request", "1").contentType("application/json")
+                .content(change(state, Map.of(), 0))).andExpect(status().isBadRequest());
+        for (int seq : new int[]{2, 1}) {
+            mvc.perform(put("/api/study/session/draft-answers").cookie(a).header("X-Study-Request", "1").contentType("application/json")
+                    .content(change(state, Map.of("first-name", seq == 2 ? "Jörg" : "Old"), seq))).andExpect(status().isNoContent());
+        }
+        assertThat(current(a).path("draft").path("first-name").asText()).isEqualTo("Jörg");
+        state = advance(a, state, Map.of("first-name", "Jörg", "last-name", "Żak"));
+        String reportId = db.queryForObject("select id::text from study_sessions where first_name='Jörg'", String.class);
+        byte[] pdf = mvc.perform(get("/api/admin/sessions/" + reportId + "/report.pdf").session(admin).header("X-Study-Proxy", "researcher"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        try (var doc = org.apache.pdfbox.Loader.loadPDF(pdf)) {
+            assertThat(doc.getNumberOfPages()).isGreaterThan(2);
+            assertThat(new org.apache.pdfbox.text.PDFTextStripper().getText(doc)).contains("Jörg", "Experimentelle Antworten");
+        }
+        mvc.perform(get("/api/admin/sessions/" + reportId + "/answers.csv").session(admin).header("X-Study-Proxy", "researcher"))
+                .andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.containsString("gesture_meaning")));
+        assertThat(state.path("step").path("id").asText()).isEqualTo("demographics");
+    }
+
+    @Test
+    void mediaRequiresCurrentSessionAndHandlesRangesEventsExpireAndDeduplicate() throws Exception {
+        mvc.perform(get("/api/admin/sessions").header("X-Study-Proxy", "researcher")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/admin/sessions")).andExpect(status().isNotFound());
+        var a = start(key()).getResponse().getCookie("STUDY_SESSION");
+        JsonNode state = current(a);
+        for (int i = 0; i < 3; i++) state = advance(a, state, Map.of());
+        state = advance(a, state, Map.of("first-name", "Élodie", "last-name", "von Test"));
+        state = advance(a, state, Map.of("age", 31, "native-language", "Deutsch", "airplane", "Nein", "education", "Abitur", "field", "Forschung"));
+        while (!state.path("step").path("id").asText().equals("explanation-7")) state = advance(a, state, Map.of());
+        String video = state.path("step").path("video").path("url").asText();
+        assertThat(video).matches("/api/study/media/[a-f0-9-]{36}");
+        mvc.perform(get(video)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/study/media/../../videos/development.mp4").cookie(a)).andExpect(status().isBadRequest());
+        byte[] fullVideo = mvc.perform(get(video).cookie(a)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+        assertThat(fullVideo.length).isGreaterThan(32);
+        mvc.perform(get(video).cookie(a).header("Range", "bytes=0-31"))
+                .andExpect(status().isPartialContent()).andExpect(header().doesNotExist("Content-Disposition"))
+                .andExpect(content().bytes(Arrays.copyOf(fullVideo, 32)));
+        String event = json.writeValueAsString(Map.of("id", UUID.randomUUID(), "stepId", "explanation-7", "type", "VIDEO_LOADED",
+                "revision", state.path("revision").asInt(), "clientAt", Instant.now().toString()));
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(post("/api/study/session/events").cookie(a).header("X-Study-Request", "1")
+                    .contentType("application/json").content(event)).andExpect(status().isNoContent());
+        }
+        assertThat(db.queryForObject("select count(*) from session_events where event_type='VIDEO_LOADED'", Integer.class)).isEqualTo(1);
+        advance(a, state, Map.of());
+        mvc.perform(get(video).cookie(a)).andExpect(status().isNotFound());
+        db.update("update study_sessions set expires_at=now()-interval '1 second'");
+        mvc.perform(get("/api/study/session").cookie(a)).andExpect(status().isGone());
+    }
+
+    @Test
+    void refusesRealModeBeforePreflightAndServesSseOnlyToResearcher() throws Exception {
+        mvc.perform(post("/api/admin/login").header("X-Study-Request", "1").header("X-Study-Proxy", "researcher")
+                .contentType("application/json").content("{\"password\":\"wrong-password\"}"))
+                .andExpect(status().isUnauthorized());
+        var admin = login();
+        mvc.perform(patch("/api/admin/settings").session(admin).header("X-Study-Proxy", "researcher").header("X-Study-Request", "1")
+                .contentType("application/json").content("{\"realMode\":true,\"confirmed\":true}")).andExpect(status().isConflict());
+        mvc.perform(get("/api/admin/live").header("X-Study-Proxy", "researcher")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/admin/live").session(admin).header("X-Study-Proxy", "researcher"))
+                .andExpect(request().asyncStarted());
+    }
+
+    @Test
+    void reopensOnlyOneStepAndCommitsTheCorrectionWhileRestoringTheCurrentDraft() throws Exception {
+        db.update("update study_settings set explanation_enabled=false");
+        Cookie cookie = startAt(19).getResponse().getCookie("STUDY_SESSION");
+        JsonNode previous = current(cookie);
+        JsonNode frontier = advance(cookie, previous, Map.of("interpretation", "Erste Antwort"));
+        assertThat(frontier.path("position").asInt()).isEqualTo(20);
+        assertThat(frontier.path("canBack").asBoolean()).isTrue();
+
+        String request = change(frontier, Map.of("interpretation", "Entwurf"), 1);
+        JsonNode review = result(mvc.perform(post("/api/study/session/back").cookie(cookie).header("X-Study-Request", "1")
+                .contentType("application/json").content(request)));
+        assertThat(review.path("position").asInt()).isEqualTo(19);
+        assertThat(review.path("draft").path("interpretation").asText()).isEqualTo("Erste Antwort");
+        assertThat(current(cookie).path("canBack").asBoolean()).isFalse();
+        mvc.perform(post("/api/study/session/back").cookie(cookie).header("X-Study-Request", "1").contentType("application/json")
+                .content(change(review, Map.of(), 1))).andExpect(status().isConflict());
+
+        JsonNode resumed = advance(cookie, review, Map.of("interpretation", "Korrigierte Antwort"));
+        assertThat(resumed.path("position").asInt()).isEqualTo(20);
+        assertThat(resumed.path("draft").path("interpretation").asText()).isEqualTo("Entwurf");
+        assertThat(resumed.path("canBack").asBoolean()).isFalse();
+        assertThat(db.queryForObject("select answer #>> '{}' from session_answers", String.class)).isEqualTo("Korrigierte Antwort");
+        assertThat(db.queryForObject("select count(*) from answer_revisions where stage='COMMITTED'", Integer.class)).isEqualTo(2);
+        JsonNode advanced = advance(cookie, resumed, Map.of("interpretation", "Zweite Antwort"));
+        assertThat(advanced.path("position").asInt()).isEqualTo(21);
+        assertThat(advanced.path("canBack").asBoolean()).isTrue();
+    }
+
+    @Test
+    void studyConsoleJumpsAndResetsInBothModes() throws Exception {
+        db.update("update study_settings set explanation_enabled=false");
+        Cookie cookie = startAt(20).getResponse().getCookie("STUDY_SESSION");
+        JsonNode state = current(cookie);
+        JsonNode end = result(mvc.perform(post("/api/study/session/jump").cookie(cookie).header("X-Study-Request", "1")
+                .contentType("application/json").content(json.writeValueAsString(Map.of("position", 96, "revision", state.path("revision").asInt())))));
+        assertThat(end.path("position").asInt()).isEqualTo(96);
+        assertThat(end.path("status").asText()).isEqualTo("COMPLETED");
+        mvc.perform(post("/api/study/session/reset").cookie(cookie).header("X-Study-Request", "1"))
+                .andExpect(status().isOk()).andExpect(cookie().maxAge("STUDY_SESSION", 0))
+                .andExpect(jsonPath("$.step.id").value("welcome"));
+        assertThat(db.queryForObject("select status from study_sessions", String.class)).isEqualTo("COMPLETED");
+
+        Cookie live = start(key()).getResponse().getCookie("STUDY_SESSION");
+        db.update("update study_sessions set real_mode=true where status='UNINITIALIZED'");
+        var jumped = result(mvc.perform(post("/api/study/session/jump").cookie(live).header("X-Study-Request", "1")
+                .contentType("application/json").content(json.writeValueAsString(Map.of("position", 20, "revision", 0)))));
+        assertThat(jumped.path("position").asInt()).isEqualTo(20);
+        mvc.perform(post("/api/study/session/reset").cookie(live).header("X-Study-Request", "1"))
+                .andExpect(status().isOk()).andExpect(cookie().maxAge("STUDY_SESSION", 0))
+                .andExpect(jsonPath("$.step.id").value("welcome"));
+        assertThat(db.queryForObject("select status from study_sessions where real_mode", String.class)).isEqualTo("ABANDONED");
+
+        db.update("update study_settings set real_mode=true");
+        mvc.perform(post("/api/study/session/reset").header("X-Study-Request", "1"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.step.id").value("welcome"));
+    }
+
+    private MvcResult startAt(int step) throws Exception {
+        return mvc.perform(post("/api/study/sessions").header("X-Study-Request", "1").contentType("application/json")
+                .content(json.writeValueAsString(Map.of("startKey", key(), "jumpTo", step)))).andExpect(status().isOk()).andReturn();
+    }
+
+    private MvcResult start(String key) throws Exception {
+        return mvc.perform(post("/api/study/sessions").header("X-Study-Request", "1").contentType("application/json")
+                .content(json.writeValueAsString(Map.of("startKey", key)))).andExpect(status().isOk()).andReturn();
+    }
+    private MockHttpSession login() throws Exception {
+        return (MockHttpSession) mvc.perform(post("/api/admin/login").header("X-Study-Request", "1").header("X-Study-Proxy", "researcher")
+                .contentType("application/json").content("{\"password\":\"Oktopus!\"}"))
+                .andExpect(status().isOk()).andReturn().getRequest().getSession(false);
+    }
+    private JsonNode current(Cookie cookie) throws Exception {
+        return result(mvc.perform(get("/api/study/session").cookie(cookie)));
+    }
+    private JsonNode advance(Cookie cookie, JsonNode state, Map<String, ?> answers) throws Exception {
+        return result(mvc.perform(post("/api/study/session/advance").cookie(cookie).header("X-Study-Request", "1")
+                .contentType("application/json").content(change(state, answers, 0))));
+    }
+    private String change(JsonNode state, Map<String, ?> answers, int seq) throws Exception {
+        return json.writeValueAsString(Map.of("stepId", state.path("step").path("id").asText(),
+                "revision", state.path("revision").asInt(), "draftSequence", seq, "answers", answers));
+    }
+    private JsonNode result(ResultActions result) throws Exception {
+        return json.readTree(result.andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray());
+    }
+    private static String key() { return UUID.randomUUID().toString().replace("-", "").repeat(2); }
+}

@@ -1,0 +1,14 @@
+.git
+.env
+.env.*
+**/node_modules
+frontend/.npm-cache
+frontend/playwright-report
+docs
+**/dist
+**/target
+.local
+backups
+videos
+study-content
+**/test-results

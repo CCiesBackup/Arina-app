@@ -1,0 +1,2226 @@
+{
+  "version": "1.2.1",
+  "steps": [
+    {
+      "id": "welcome",
+      "type": "WELCOME",
+      "title": "Wahrnehmung und Interpretation von Gebärden",
+      "sourceSlide": 1,
+      "content": [
+        "Eine empirische Studie"
+      ]
+    },
+    {
+      "id": "consent",
+      "type": "INFORMATION",
+      "title": "Willkommen",
+      "sourceSlide": 2,
+      "slide": {
+        "blocks": [
+          {
+            "kind": "LEAD",
+            "text": "Die Teilnahme an der Studie ist freiwillig."
+          },
+          {
+            "kind": "NOTE",
+            "text": "Bitte lesen und unterschreiben Sie die Einverständniserklärung.",
+            "heading": "Vor Beginn"
+          },
+          {
+            "kind": "TEXT",
+            "text": "Ihre Forschungsdaten werden vertraulich behandelt und nur für wissenschaftliche Zwecke verwendet."
+          },
+          {
+            "kind": "TEXT",
+            "text": "Sie können die Teilnahme **jederzeit ohne Angabe von Gründen abbrechen**."
+          },
+          {
+            "kind": "BULLETS",
+            "items": [
+              "Die Studie dauert ungefähr **60 Minuten**.",
+              "Für die vollständige Teilnahme erhalten Sie eine **Aufwandsentschädigung von 15 €**."
+            ],
+            "heading": "Dauer und Aufwandsentschädigung"
+          }
+        ]
+      }
+    },
+    {
+      "id": "compensation",
+      "type": "INFORMATION",
+      "title": "Aufwandsentschädigung",
+      "sourceSlide": 3,
+      "slide": {
+        "blocks": [
+          {
+            "kind": "LEAD",
+            "text": "Für die Auszahlung benötigen Sie das separate Auszahlungsformular."
+          },
+          {
+            "kind": "STEPS",
+            "items": [
+              "Füllen Sie das Formular vollständig aus.",
+              "Drucken Sie das Formular aus und unterschreiben Sie es **handschriftlich**.",
+              "Schicken Sie das unterschriebene Formular mit einer separaten Angabe Ihrer Kontodaten an arina.poluyanskaya@studium.uni-hamburg.de."
+            ]
+          },
+          {
+            "kind": "NOTE",
+            "text": "Auf der Quittung dürfen keine Kontodaten stehen.",
+            "heading": "Wichtig"
+          },
+          {
+            "kind": "TEXT",
+            "text": "Die Angaben auf dem Auszahlungsformular dienen ausschließlich der Abrechnung und werden getrennt von den Forschungsdaten behandelt."
+          }
+        ]
+      }
+    },
+    {
+      "id": "procedure",
+      "type": "INFORMATION",
+      "title": "Ablauf der Studie",
+      "sourceSlide": 4,
+      "slide": {
+        "blocks": [
+          {
+            "kind": "STEPS",
+            "items": [
+              "Sie erhalten Informationen zur Teilnahme und beantworten einige Fragen zu Ihrer Person.",
+              "Anschließend bekommen Sie eine Einführung zum Thema Ikonizität in Gebärdensprachen.",
+              "Danach sehen Sie einige Beispiele und Übungsdurchgänge.",
+              "Im Hauptteil sehen Sie nacheinander kurze Gebärdenvideos. Sie geben jeweils ein, welche Bedeutung Sie vermuten."
+            ],
+            "omitWithoutExplanation": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "identify",
+      "type": "PARTICIPANT_IDENTIFICATION",
+      "title": "Lass uns kennenlernen!"
+    },
+    {
+      "id": "demographics",
+      "type": "QUESTIONNAIRE",
+      "title": "Lass uns kennenlernen!",
+      "content": [
+        "Bitte beantworten Sie die folgenden Fragen."
+      ],
+      "questionnaireId": "demographics-v1"
+    },
+    {
+      "id": "explanation-5",
+      "type": "EXPLANATION",
+      "title": "Einführung",
+      "sourceSlide": 5,
+      "condition": "explanationEnabled",
+      "slide": {
+        "blocks": [
+          {
+            "kind": "LEAD",
+            "text": "Bevor die eigentliche Aufgabe beginnt, erfahren Sie, wie Bedeutungen in Gebärdensprachen visuell dargestellt werden können."
+          },
+          {
+            "kind": "TEXT",
+            "text": "Diese Hinweise können Ihnen dabei helfen, unbekannte Gebärden einzuschätzen."
+          }
+        ]
+      }
+    },
+    {
+      "id": "explanation-6",
+      "type": "EXPLANATION",
+      "title": "Was ist Ikonizität?",
+      "sourceSlide": 6,
+      "condition": "explanationEnabled",
+      "slide": {
+        "blocks": [
+          {
+            "kind": "LEAD",
+            "text": "**Ikonizität** bedeutet, dass die Form einer Gebärde in irgendeiner Weise mit ihrer Bedeutung zusammenhängt."
+          },
+          {
+            "kind": "BULLETS",
+            "items": [
+              "Handform",
+              "Bewegung",
+              "Ort der Gebärde",
+              "Dargestellte Handlung"
+            ],
+            "heading": "Worin kann die Ähnlichkeit liegen?"
+          },
+          {
+            "kind": "TEXT",
+            "text": "Auf den nächsten Seiten lernen Sie verschiedene **Ikonizitätsstrategien** kennen."
+          },
+          {
+            "kind": "NOTE",
+            "text": "Eine ikonische Gebärde ist nicht automatisch leicht zu erraten."
+          }
+        ]
+      }
+    },
+    {
+      "id": "explanation-7",
+      "type": "EXPLANATION",
+      "title": "Formstrategie",
+      "sourceSlide": 7,
+      "condition": "explanationEnabled",
+      "image": "explanation-7.png",
+      "imageAlt": "Illustration einer Brille und der Beispielgebärde",
+      "videoId": "explanation-7",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "slide": {
+        "blocks": [
+          {
+            "kind": "LEAD",
+            "text": "Die Hände oder Finger ähneln der Form eines Gegenstands oder dessen, was dargestellt wird."
+          },
+          {
+            "kind": "BULLETS",
+            "items": [
+              "Runde Form",
+              "Längliche Form",
+              "Typische Kontur"
+            ],
+            "heading": "Beispiele für Formen"
+          }
+        ],
+        "example": "BRILLE",
+        "illustrationStrip": true
+      }
+    },
+    {
+      "id": "explanation-8",
+      "type": "EXPLANATION",
+      "title": "Bewegungsstrategie",
+      "sourceSlide": 8,
+      "condition": "explanationEnabled",
+      "image": "explanation-8.png",
+      "imageAlt": "Illustration der Beispielgebärde Schmetterling",
+      "slide": {
+        "blocks": [
+          {
+            "kind": "LEAD",
+            "text": "Die Bewegung der Hände ähnelt einer typischen Bewegung dessen, was dargestellt wird."
+          },
+          {
+            "kind": "BULLETS",
+            "items": [
+              "Schwimmen",
+              "Flattern",
+              "Fallen",
+              "Rotieren",
+              "Fahren"
+            ],
+            "heading": "Beispiele für Bewegungen"
+          }
+        ],
+        "example": "SCHMETTERLING",
+        "illustrationStrip": true
+      },
+      "videoId": "explanation-8",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      }
+    },
+    {
+      "id": "explanation-9",
+      "type": "EXPLANATION",
+      "title": "Handlungsstrategie",
+      "sourceSlide": 9,
+      "condition": "explanationEnabled",
+      "image": "explanation-9.png",
+      "imageAlt": "Illustration zur Beispielgebärde Schere",
+      "slide": {
+        "blocks": [
+          {
+            "kind": "LEAD",
+            "text": "Die Gebärde zeigt, wie ein Gegenstand typischerweise benutzt wird."
+          },
+          {
+            "kind": "BULLETS",
+            "items": [
+              "Schneiden",
+              "Schreiben",
+              "Trinken",
+              "Fotografieren",
+              "Kämmen"
+            ],
+            "heading": "Beispiele für Handlungen"
+          }
+        ],
+        "example": "SCHERE"
+      },
+      "videoId": "explanation-9",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      }
+    },
+    {
+      "id": "explanation-10",
+      "type": "EXPLANATION",
+      "title": "Orts- und Körperstrategie",
+      "sourceSlide": 10,
+      "condition": "explanationEnabled",
+      "image": "explanation-10.png",
+      "imageAlt": "Illustration eines Ohrs und der Beispielgebärde",
+      "slide": {
+        "blocks": [
+          {
+            "kind": "LEAD",
+            "text": "Der Ort am Körper, an dem die Gebärde ausgeführt wird, kann mit dem zusammenhängen, was dargestellt wird."
+          },
+          {
+            "kind": "BULLETS",
+            "items": [
+              "Am Auge, am Ohr, am Mund oder am Kopf",
+              "An einer Körperstelle, an der ein Gegenstand getragen oder benutzt wird"
+            ],
+            "heading": "Beispiele für Orte"
+          }
+        ],
+        "example": "HÖRGERÄT"
+      },
+      "videoId": "explanation-10",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      }
+    },
+    {
+      "id": "explanation-11",
+      "type": "EXPLANATION",
+      "title": "Merkmalsstrategie",
+      "sourceSlide": 11,
+      "condition": "explanationEnabled",
+      "image": "explanation-11.png",
+      "imageAlt": "Illustration eines Nashorns",
+      "slide": {
+        "blocks": [
+          {
+            "kind": "LEAD",
+            "text": "Ein typisches Merkmal eines Gegenstands oder Lebewesens steht für das Ganze."
+          },
+          {
+            "kind": "BULLETS",
+            "items": [
+              "**Horn** → Tier mit einem Horn",
+              "**Flügel** → Tier mit Flügeln",
+              "**Krone** → König"
+            ],
+            "heading": "Beispiele für Merkmale"
+          }
+        ],
+        "example": "NASHORN"
+      },
+      "videoId": "explanation-11",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      }
+    },
+    {
+      "id": "explanation-12",
+      "type": "EXPLANATION",
+      "title": "Metaphorische Strategie",
+      "sourceSlide": 12,
+      "condition": "explanationEnabled",
+      "slide": {
+        "blocks": [
+          {
+            "kind": "LEAD",
+            "text": "Auch abstrakte Bedeutungen können durch räumliche, körperliche oder bildhafte Vorstellungen dargestellt werden."
+          },
+          {
+            "kind": "BULLETS",
+            "items": [
+              "**Denken** → Kopfbereich",
+              "**Wissen** → Kopfbereich",
+              "**Liebe** → Brust",
+              "**Beziehung** → Verbindung zwischen den Händen"
+            ],
+            "heading": "Beispiele"
+          },
+          {
+            "kind": "TEXT",
+            "text": "In der Beispielgebärde sehen Sie eine **Tastbewegung mit den Fingerspitzen**."
+          }
+        ],
+        "example": "GEFÜHL"
+      },
+      "videoId": "explanation-12",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      }
+    },
+    {
+      "id": "explanation-13",
+      "type": "EXPLANATION",
+      "title": "Aufbau einer Gebärde",
+      "sourceSlide": 13,
+      "condition": "explanationEnabled",
+      "slide": {
+        "blocks": [
+          {
+            "kind": "LEAD",
+            "text": "Vier Parameter bestimmen die Form einer Gebärde."
+          },
+          {
+            "kind": "STEPS",
+            "items": [
+              "Handform",
+              "Handorientierung",
+              "Artikulationsort",
+              "Bewegung"
+            ]
+          },
+          {
+            "kind": "NOTE",
+            "text": "Ikonizität kann in **einem oder mehreren** dieser Parameter liegen."
+          }
+        ]
+      }
+    },
+    {
+      "id": "explanation-14",
+      "type": "EXPLANATION",
+      "title": "Wie kann man beim Raten vorgehen?",
+      "sourceSlide": 14,
+      "condition": "explanationEnabled",
+      "slide": {
+        "blocks": [
+          {
+            "kind": "LEAD",
+            "text": "Wenn Sie die Bedeutung nicht sofort erkennen, achten Sie auf diese Hinweise."
+          },
+          {
+            "kind": "BULLETS",
+            "items": [
+              "Handform",
+              "Bewegung",
+              "Ort am Körper",
+              "Dargestellte Handlung",
+              "Charakteristische Merkmale",
+              "Mögliche räumliche oder metaphorische Beziehungen"
+            ]
+          },
+          {
+            "kind": "NOTE",
+            "text": "Überlegen Sie, welche Bedeutung zu mehreren dieser Hinweise passen könnte."
+          }
+        ]
+      }
+    },
+    {
+      "id": "task",
+      "type": "INFORMATION",
+      "title": "Ihre Aufgabe",
+      "sourceSlide": 15,
+      "slide": {
+        "blocks": [
+          {
+            "kind": "STEPS",
+            "items": [
+              "Sie sehen jeweils ein Video mit einer Gebärde. Es läuft einmal automatisch ab und kann über „Video neu starten“ erneut abgespielt werden.",
+              "Geben Sie auf derselben Seite Ihre **vermutete Bedeutung** ein.",
+              "Klicken Sie nach der Eingabe auf **„Weiter“**. Die nächste Aufgabe beginnt automatisch."
+            ]
+          },
+          {
+            "kind": "NOTE",
+            "text": "Antworten Sie möglichst spontan und überlegen Sie nicht zu lange."
+          },
+          {
+            "kind": "TEXT",
+            "text": "Es gibt keine Rückmeldung dazu, ob Ihre Antwort richtig oder falsch ist."
+          }
+        ]
+      }
+    },
+    {
+      "id": "example-1",
+      "type": "EXAMPLE_QUESTION",
+      "title": "Beispielgebärde 1",
+      "sourceSlide": 16,
+      "videoId": "example-1",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "example-2",
+      "type": "EXAMPLE_QUESTION",
+      "title": "Beispielgebärde 2",
+      "sourceSlide": 17,
+      "videoId": "example-2",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "trial-intro",
+      "type": "INFORMATION",
+      "title": "Hauptteil",
+      "sourceSlide": 18,
+      "slide": {
+        "blocks": [
+          {
+            "kind": "LEAD",
+            "text": "Sie sehen nun kurze Videos mit **unbekannten Gebärden**."
+          },
+          {
+            "kind": "TEXT",
+            "text": "Geben Sie jeweils Ihre Vermutung ein und klicken Sie anschließend auf „Weiter“."
+          }
+        ]
+      }
+    },
+    {
+      "id": "study-1",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 1",
+      "sourceSlide": 19,
+      "videoId": "study-1",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-2",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 2",
+      "sourceSlide": 20,
+      "videoId": "study-2",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-3",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 3",
+      "sourceSlide": 21,
+      "videoId": "study-3",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-4",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 4",
+      "sourceSlide": 22,
+      "videoId": "study-4",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-5",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 5",
+      "sourceSlide": 23,
+      "videoId": "study-5",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-6",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 6",
+      "sourceSlide": 24,
+      "videoId": "study-6",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-7",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 7",
+      "sourceSlide": 25,
+      "videoId": "study-7",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-8",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 8",
+      "sourceSlide": 26,
+      "videoId": "study-8",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-9",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 9",
+      "sourceSlide": 27,
+      "videoId": "study-9",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-10",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 10",
+      "sourceSlide": 28,
+      "videoId": "study-10",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-11",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 11",
+      "sourceSlide": 29,
+      "videoId": "study-11",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-12",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 12",
+      "sourceSlide": 30,
+      "videoId": "study-12",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-13",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 13",
+      "sourceSlide": 31,
+      "videoId": "study-13",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-14",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 14",
+      "sourceSlide": 32,
+      "videoId": "study-14",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-15",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 15",
+      "sourceSlide": 33,
+      "videoId": "study-15",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-16",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 16",
+      "sourceSlide": 34,
+      "videoId": "study-16",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-17",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 17",
+      "sourceSlide": 35,
+      "videoId": "study-17",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-18",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 18",
+      "sourceSlide": 36,
+      "videoId": "study-18",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-19",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 19",
+      "sourceSlide": 37,
+      "videoId": "study-19",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-20",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 20",
+      "sourceSlide": 38,
+      "videoId": "study-20",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-21",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 21",
+      "sourceSlide": 39,
+      "videoId": "study-21",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-22",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 22",
+      "sourceSlide": 40,
+      "videoId": "study-22",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-23",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 23",
+      "sourceSlide": 41,
+      "videoId": "study-23",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-24",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 24",
+      "sourceSlide": 42,
+      "videoId": "study-24",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-25",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 25",
+      "sourceSlide": 43,
+      "videoId": "study-25",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-26",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 26",
+      "sourceSlide": 44,
+      "videoId": "study-26",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-27",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 27",
+      "sourceSlide": 45,
+      "videoId": "study-27",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-28",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 28",
+      "sourceSlide": 46,
+      "videoId": "study-28",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-29",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 29",
+      "sourceSlide": 47,
+      "videoId": "study-29",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-30",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 30",
+      "sourceSlide": 48,
+      "videoId": "study-30",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-31",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 31",
+      "sourceSlide": 49,
+      "videoId": "study-31",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-32",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 32",
+      "sourceSlide": 50,
+      "videoId": "study-32",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-33",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 33",
+      "sourceSlide": 51,
+      "videoId": "study-33",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-34",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 34",
+      "sourceSlide": 52,
+      "videoId": "study-34",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-35",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 35",
+      "sourceSlide": 53,
+      "videoId": "study-35",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-36",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 36",
+      "sourceSlide": 54,
+      "videoId": "study-36",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-37",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 37",
+      "sourceSlide": 55,
+      "videoId": "study-37",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-38",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 38",
+      "sourceSlide": 56,
+      "videoId": "study-38",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-39",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 39",
+      "sourceSlide": 57,
+      "videoId": "study-39",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-40",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 40",
+      "sourceSlide": 58,
+      "videoId": "study-40",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-41",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 41",
+      "sourceSlide": 59,
+      "videoId": "study-41",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-42",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 42",
+      "sourceSlide": 60,
+      "videoId": "study-42",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-43",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 43",
+      "sourceSlide": 61,
+      "videoId": "study-43",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-44",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 44",
+      "sourceSlide": 62,
+      "videoId": "study-44",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-45",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 45",
+      "sourceSlide": 63,
+      "videoId": "study-45",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-46",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 46",
+      "sourceSlide": 64,
+      "videoId": "study-46",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-47",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 47",
+      "sourceSlide": 65,
+      "videoId": "study-47",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-48",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 48",
+      "sourceSlide": 66,
+      "videoId": "study-48",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-49",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 49",
+      "sourceSlide": 67,
+      "videoId": "study-49",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-50",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 50",
+      "sourceSlide": 68,
+      "videoId": "study-50",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-51",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 51",
+      "sourceSlide": 69,
+      "videoId": "study-51",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-52",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 52",
+      "sourceSlide": 70,
+      "videoId": "study-52",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-53",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 53",
+      "sourceSlide": 71,
+      "videoId": "study-53",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-54",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 54",
+      "sourceSlide": 72,
+      "videoId": "study-54",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-55",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 55",
+      "sourceSlide": 73,
+      "videoId": "study-55",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-56",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 56",
+      "sourceSlide": 74,
+      "videoId": "study-56",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-57",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 57",
+      "sourceSlide": 75,
+      "videoId": "study-57",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-58",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 58",
+      "sourceSlide": 76,
+      "videoId": "study-58",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-59",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 59",
+      "sourceSlide": 77,
+      "videoId": "study-59",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-60",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 60",
+      "sourceSlide": 78,
+      "videoId": "study-60",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-61",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 61",
+      "sourceSlide": 79,
+      "videoId": "study-61",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-62",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 62",
+      "sourceSlide": 80,
+      "videoId": "study-62",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-63",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 63",
+      "sourceSlide": 81,
+      "videoId": "study-63",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-64",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 64",
+      "sourceSlide": 82,
+      "videoId": "study-64",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-65",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 65",
+      "sourceSlide": 83,
+      "videoId": "study-65",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-66",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 66",
+      "sourceSlide": 84,
+      "videoId": "study-66",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-67",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 67",
+      "sourceSlide": 85,
+      "videoId": "study-67",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-68",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 68",
+      "sourceSlide": 86,
+      "videoId": "study-68",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-69",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 69",
+      "sourceSlide": 87,
+      "videoId": "study-69",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-70",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 70",
+      "sourceSlide": 88,
+      "videoId": "study-70",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-71",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 71",
+      "sourceSlide": 89,
+      "videoId": "study-71",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-72",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 72",
+      "sourceSlide": 90,
+      "videoId": "study-72",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-73",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 73",
+      "sourceSlide": 91,
+      "videoId": "study-73",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-74",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 74",
+      "sourceSlide": 92,
+      "videoId": "study-74",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-75",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 75",
+      "sourceSlide": 93,
+      "videoId": "study-75",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-76",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 76",
+      "sourceSlide": 94,
+      "videoId": "study-76",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-77",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 77",
+      "sourceSlide": 95,
+      "videoId": "study-77",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-78",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 78",
+      "sourceSlide": 96,
+      "videoId": "study-78",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-79",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 79",
+      "sourceSlide": 97,
+      "videoId": "study-79",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-80",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 80",
+      "sourceSlide": 98,
+      "videoId": "study-80",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-81",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 81",
+      "sourceSlide": 99,
+      "videoId": "study-81",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-82",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 82",
+      "sourceSlide": 100,
+      "videoId": "study-82",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-83",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 83",
+      "sourceSlide": 101,
+      "videoId": "study-83",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-84",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 84",
+      "sourceSlide": 102,
+      "videoId": "study-84",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "study-85",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 85",
+      "sourceSlide": 103,
+      "videoId": "study-85",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "id": "complete",
+      "type": "COMPLETION",
+      "title": "Vielen Dank für Ihre Teilnahme!",
+      "sourceSlide": 104,
+      "slide": {
+        "blocks": [
+          {
+            "kind": "TEXT",
+            "text": "Falls Sie Fragen zur Studie haben, können Sie diese jetzt gerne stellen."
+          },
+          {
+            "kind": "NOTE",
+            "text": "Bitte füllen Sie das Formular für die Aufwandsentschädigung in Höhe von 15 € vollständig aus und unterschreiben Sie es handschriftlich. Senden Sie das unterschriebene Formular anschließend per E-Mail an arina.poluyanskaya@studium.uni-hamburg.de."
+          }
+        ]
+      }
+    }
+  ]
+}

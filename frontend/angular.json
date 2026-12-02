@@ -1,0 +1,127 @@
+{
+  "$schema": "./node_modules/@angular/cli/lib/config/schema.json",
+  "version": 1,
+  "cli": {
+    "analytics": false
+  },
+  "projects": {
+    "study-app": {
+      "projectType": "application",
+      "root": "projects/study-app",
+      "sourceRoot": "projects/study-app/src",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "outputPath": "dist/study-app",
+            "index": "projects/study-app/src/index.html",
+            "browser": "projects/study-app/src/main.ts",
+            "tsConfig": "tsconfig.app.json",
+            "assets": [
+              {
+                "glob": "uhh.svg",
+                "input": "projects/shared/assets",
+                "output": "/assets"
+              }
+            ],
+            "styles": [
+              "projects/shared/styles.css",
+              "projects/study-app/src/styles.css"
+            ]
+          },
+          "configurations": {
+            "development": {
+              "optimization": false,
+              "sourceMap": true
+            },
+            "production": {
+              "outputHashing": "all",
+              "optimization": {
+                "styles": {
+                  "inlineCritical": false
+                }
+              }
+            }
+          },
+          "defaultConfiguration": "production"
+        },
+        "serve": {
+          "builder": "@angular/build:dev-server",
+          "options": {
+            "buildTarget": "study-app:build:development",
+            "proxyConfig": "proxy.conf.json"
+          }
+        },
+        "test": {
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "buildTarget": "study-app:build:development",
+            "tsConfig": "tsconfig.spec.json",
+            "include": [
+              "**/*.spec.ts"
+            ]
+          }
+        }
+      }
+    },
+    "control-panel": {
+      "projectType": "application",
+      "root": "projects/control-panel",
+      "sourceRoot": "projects/control-panel/src",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "outputPath": "dist/control-panel",
+            "index": "projects/control-panel/src/index.html",
+            "browser": "projects/control-panel/src/main.ts",
+            "tsConfig": "tsconfig.app.json",
+            "assets": [
+              {
+                "glob": "uhh.svg",
+                "input": "projects/shared/assets",
+                "output": "/assets"
+              }
+            ],
+            "styles": [
+              "projects/shared/styles.css",
+              "projects/control-panel/src/styles.css"
+            ]
+          },
+          "configurations": {
+            "development": {
+              "optimization": false,
+              "sourceMap": true
+            },
+            "production": {
+              "outputHashing": "all",
+              "optimization": {
+                "styles": {
+                  "inlineCritical": false
+                }
+              }
+            }
+          },
+          "defaultConfiguration": "production"
+        },
+        "serve": {
+          "builder": "@angular/build:dev-server",
+          "options": {
+            "buildTarget": "control-panel:build:development",
+            "proxyConfig": "proxy.conf.json"
+          }
+        },
+        "test": {
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "buildTarget": "control-panel:build:development",
+            "tsConfig": "tsconfig.spec.json",
+            "include": [
+              "**/*.spec.ts"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

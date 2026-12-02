@@ -1,0 +1,246 @@
+<uni-brand>
+  <button class="console-toggle" type="button" aria-label="Studienkonsole öffnen" aria-haspopup="dialog"
+    title="Studienkonsole öffnen" [disabled]="starting()" (click)="openConsole()">
+    <span class="monitor-icon" aria-hidden="true"></span>
+  </button>
+</uni-brand>
+<dialog #consoleDialog class="console-dialog" aria-labelledby="console-title">
+  <form (submit)="submitCommand($event)">
+    <h2 id="console-title">Studienkonsole</h2>
+    <label for="study-command">Befehl</label>
+    <input id="study-command" [formControl]="command"
+      maxlength="32" autocomplete="off" spellcheck="false" autofocus>
+    @if (commandError()) { <p class="error" role="alert">{{ commandError() }}</p> }
+    <div class="console-actions">
+      <button type="button" class="secondary" (click)="closeConsole()">Schließen</button>
+      <button type="submit" [disabled]="pending() || !online()">{{ pending() ? 'Wird ausgeführt …' : 'Ausführen' }}</button>
+    </div>
+  </form>
+</dialog>
+<main id="main" tabindex="-1" class="study-main">
+  @if (!online()) {
+    <p class="error study-connection" role="status">Die Internetverbindung ist unterbrochen. Ihre Eingaben bleiben auf dieser Seite erhalten.</p>
+  }
+  @if (starting()) {
+    <section class="study-card study-state">
+      <div class="loading-indicator" role="status">
+        <p>Die Studie wird geladen …</p>
+        <span class="loading-track" aria-hidden="true"></span>
+      </div>
+    </section>
+  } @else if (ended()) {
+    <section class="study-card">
+      <h1 #heading tabindex="-1">Sitzung beendet</h1>
+      <p role="alert">{{ error() }}</p>
+    </section>
+  } @else if (view(); as step) {
+    @if (state(); as session) {
+      <div class="study-progress">
+        <span>{{ session.step.type === 'COMPLETION' ? 'Studie abgeschlossen' : 'Fortschritt' }}</span>
+        <span>Schritt {{ session.position }} von {{ session.total }}</span>
+        <progress [value]="session.position" [max]="session.total" aria-label="Studienfortschritt"></progress>
+      </div>
+    }
+    <article class="study-card" [class.welcome]="step.type === 'WELCOME'" [class.step-panel]="step.type !== 'WELCOME'"
+      [class.video-card]="!!step.video">
+      @if (step.type === 'WELCOME') {
+        <div class="welcome-layout">
+          <div class="welcome-intro">
+            <p class="intro-label">{{ step.content[0] }}</p>
+            <h1 #heading tabindex="-1">{{ step.title }}</h1>
+            @if (welcome()?.accessCodeRequired) {
+              <label for="access-code">Zugangscode</label>
+              <input id="access-code" [formControl]="code" autocomplete="off" type="password" maxlength="160" (keydown.enter)="next()">
+            }
+            @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+            <button type="button" [disabled]="pending() || !online()" (click)="next()">{{ pending() ? 'Wird geladen …' : 'Weiter' }}</button>
+          </div>
+          <aside class="appointment" aria-label="Teilnahme auf einen Blick">
+            <h2>Ihre Teilnahme</h2>
+            <dl>
+              <div><dt>Dauer</dt><dd>ca. 60 Minuten</dd></div>
+              <div><dt>Aufwandsentschädigung</dt><dd>15 €</dd></div>
+              <div><dt>Termin</dt><dd>Nach Vereinbarung über Zoom</dd></div>
+            </dl>
+          </aside>
+        </div>
+      } @else {
+        <ng-template #mediaStatus>
+          <div class="loading-indicator" role="status">
+            @if (mediaError()) {
+              <p class="error">{{ mediaError() }}</p>
+              <button type="button" class="secondary" (click)="retryMedia()">Erneut versuchen</button>
+            } @else {
+              <p>{{ step.video ? 'Das nächste Video wird geladen …' : 'Die Abbildung wird geladen …' }}</p>
+              @if (step.video && percent() !== null) {
+                <progress [value]="percent() ?? 0" max="100" aria-label="Video-Download"></progress>
+              } @else {
+                <span class="loading-track" aria-hidden="true"></span>
+              }
+            }
+          </div>
+        </ng-template>
+
+        <ng-template #formattedText let-value>
+          @for (part of value.split('**'); track $index; let emphasized = $odd) {
+            @if (emphasized) { <strong>{{ part }}</strong> } @else { <ng-container>{{ part }}</ng-container> }
+          }
+        </ng-template>
+        <ng-template #listItems let-items>
+          @for (item of items; track $index) {
+            <li><ng-container [ngTemplateOutlet]="formattedText" [ngTemplateOutletContext]="{ $implicit: item }" /></li>
+          }
+        </ng-template>
+        <ng-template #illustrationImage let-strip>
+          @if ((pictureReady() || !mediaError()) && step.illustration; as illustration) {
+            <img class="illustration" [class.illustration-strip]="strip" [src]="illustration.url"
+              [alt]="illustration.alt" (load)="imageReady()" (error)="imageError()">
+          }
+        </ng-template>
+        <ng-template #videoPlayer>
+          @if (step.video; as video) {
+            <div class="player-frame" (contextmenu)="$event.preventDefault()">
+              <div class="player-stage" [class.player-loading]="!ready()">
+                @if (source()) {
+                  <video #player [src]="source()" [autoplay]="video.autoplay" [muted]="true"
+                    [controls]="video.seek" playsinline preload="auto" controlslist="nodownload noremoteplayback"
+                    disablepictureinpicture disableremoteplayback aria-label="Video zur Gebärde"
+                    [class.player-hidden]="!ready()" [attr.aria-hidden]="ready() ? null : 'true'"
+                    (canplay)="videoReady()" (error)="videoError()" (play)="playback('VIDEO_PLAYING')"
+                    (pause)="playback('VIDEO_PAUSED')" (ended)="playback('VIDEO_ENDED')"></video>
+                }
+                @if (!ready()) { <ng-container [ngTemplateOutlet]="mediaStatus" /> }
+              </div>
+              @if (ready()) {
+                <div class="player-actions">
+                  <button type="button" class="secondary" (click)="replay()">Video neu starten</button>
+                  @if (!video.seek) {
+                    <button type="button" class="secondary" (click)="togglePlayback()">{{ playing() ? 'Pause' : 'Abspielen' }}</button>
+                    <button type="button" class="secondary" (click)="toggleSound()">{{ muted() ? 'Ton einschalten' : 'Ton ausschalten' }}</button>
+                  }
+                </div>
+              }
+            </div>
+          } @else if (!ready()) {
+            <ng-container [ngTemplateOutlet]="mediaStatus" />
+          }
+        </ng-template>
+
+        <form class="step-form" [formGroup]="form" (ngSubmit)="next()" novalidate>
+          <div class="step-body" [class.text-slide]="step.slide && !step.slide.example && !step.video && !step.questions.length"
+            [class.trial-layout]="step.type === 'STUDY_QUESTION' || step.type === 'EXAMPLE_QUESTION'"
+            #stepBody tabindex="0" role="region" aria-labelledby="step-title">
+            <h1 #heading id="step-title" tabindex="-1">{{ step.title }}</h1>
+
+            @if (step.slide; as slide) {
+              <div class="study-slide" [class.strategy-slide]="!!slide.example">
+                <div class="slide-copy">
+                  @for (block of slide.blocks; track $index) {
+                    <section class="slide-block" [class.slide-note]="block.kind === 'NOTE'" [class.slide-lead]="block.kind === 'LEAD'">
+                      @if (block.heading) { <h2>{{ block.heading }}</h2> }
+                      @switch (block.kind) {
+                        @case ('STEPS') {
+                          <ol><ng-container [ngTemplateOutlet]="listItems" [ngTemplateOutletContext]="{ $implicit: block.items }" /></ol>
+                        }
+                        @case ('BULLETS') {
+                          <ul><ng-container [ngTemplateOutlet]="listItems" [ngTemplateOutletContext]="{ $implicit: block.items }" /></ul>
+                        }
+                        @default {
+                          <p><ng-container [ngTemplateOutlet]="formattedText" [ngTemplateOutletContext]="{ $implicit: block.text }" /></p>
+                        }
+                      }
+                    </section>
+                  }
+                  @if (step.illustration) {
+                    <div class="slide-illustration" [class.strip-frame]="slide.illustrationStrip"
+                      [class.illustration-loading]="!pictureReady()">
+                      <ng-container [ngTemplateOutlet]="illustrationImage" [ngTemplateOutletContext]="{ $implicit: slide.illustrationStrip }" />
+                    </div>
+                  }
+                </div>
+
+                @if (slide.example) {
+                  <figure class="example-figure">
+                    <figcaption class="example-caption"><span>Beispielgebärde</span><strong>{{ slide.example }}</strong></figcaption>
+                    <ng-container [ngTemplateOutlet]="videoPlayer" />
+                  </figure>
+                } @else {
+                  <ng-container [ngTemplateOutlet]="videoPlayer" />
+                }
+              </div>
+            } @else {
+              @if (step.illustration || step.content.length) {
+                <div class="step-content" [hidden]="!ready()">
+                  <ng-container [ngTemplateOutlet]="illustrationImage" />
+                  @for (paragraph of step.content; track $index) { <p>{{ paragraph }}</p> }
+                </div>
+              }
+              <ng-container [ngTemplateOutlet]="videoPlayer" />
+            }
+
+            @if (ready() && step.questions.length) {
+              <fieldset class="step-fields" [disabled]="pending()">
+                @for (question of step.questions; track question.id) {
+                  <div class="question">
+                    @if (question.type === 'SINGLE_CHOICE' || question.type === 'MULTIPLE_CHOICE') {
+                      <fieldset>
+                        <legend>{{ question.label }} @if (question.required) { <span aria-label="Pflichtfeld">*</span> }</legend>
+                        @for (option of question.options; track option) {
+                          @if (question.type === 'SINGLE_CHOICE') {
+                            <label class="choice"><input type="radio" [name]="question.id" [formControlName]="question.id" [value]="option">{{ option }}</label>
+                          } @else {
+                            <label class="choice"><input type="checkbox" [checked]="checked(question, option)"
+                              (change)="pick(question, option, $any($event.target).checked)">{{ option }}</label>
+                          }
+                        }
+                      </fieldset>
+                    } @else {
+                      <label [for]="question.id">{{ question.label }} @if (question.required) { <span aria-label="Pflichtfeld">*</span> }</label>
+                      @switch (question.type) {
+                        @case ('MULTILINE') { <textarea [id]="question.id" [formControlName]="question.id" [maxLength]="question.maxLength ?? 2000" [required]="question.required"></textarea> }
+                        @case ('DROPDOWN') {
+                          <select [id]="question.id" [formControlName]="question.id" [required]="question.required">
+                            <option [ngValue]="null">Bitte auswählen</option>
+                            @for (option of question.options; track option) { <option [value]="option">{{ option }}</option> }
+                          </select>
+                        }
+                        @case ('NUMBER') { <input type="number" step="1" [id]="question.id" [formControlName]="question.id" [min]="question.min ?? ''" [max]="question.max ?? ''" [required]="question.required"> }
+                        @default { <input type="text" [id]="question.id" [formControlName]="question.id" [maxLength]="question.maxLength ?? 2000" [required]="question.required"
+                          [attr.autocomplete]="question.id === 'first-name' ? 'given-name' : question.id === 'last-name' ? 'family-name' : 'off'"> }
+                      }
+                    }
+                    @if (form.controls[question.id].touched && form.controls[question.id].invalid) {
+                      <small class="invalid">Bitte geben Sie eine gültige Antwort ein.</small>
+                    }
+                  </div>
+                }
+              </fieldset>
+            }
+          </div>
+
+          @if (error() || needsRefresh() || step.type !== 'COMPLETION' || state()?.canBack) {
+            <div class="step-footer">
+              @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+              <div class="actions">
+                @if (needsRefresh()) {
+                  <button type="button" class="secondary" (click)="restore()">Aktuellen Stand laden</button>
+                } @else {
+                  @if (state()?.canBack) {
+                    <button type="button" class="secondary back-step" [disabled]="pending() || !online()" (click)="back()">Zurück</button>
+                  }
+                  @if (step.type !== 'COMPLETION') {
+                    <button type="submit" [disabled]="pending() || !online() || !ready()">
+                      {{ pending() ? 'Wird gespeichert …' : 'Weiter' }}
+                    </button>
+                  }
+                }
+              </div>
+            </div>
+          }
+        </form>
+      }
+    </article>
+  } @else {
+    <section class="study-card"><p class="error" role="alert">{{ error() }}</p><button class="secondary" (click)="restore()">Erneut versuchen</button></section>
+  }
+</main>

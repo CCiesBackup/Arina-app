@@ -1,0 +1,36 @@
+spring:
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  jackson:
+    deserialization:
+      fail-on-trailing-tokens: true
+server:
+  error:
+    include-message: never
+    include-stacktrace: never
+  servlet:
+    session:
+      timeout: 1h
+      tracking-modes: cookie
+      cookie:
+        name: RESEARCHER
+        path: /api/admin
+        http-only: true
+        same-site: strict
+springdoc:
+  api-docs:
+    path: /api/admin/api-docs
+study:
+  content-dir: ${STUDY_CONTENT_DIR:../study-content}
+  video-dir: ${VIDEO_DIR:../videos}
+  backup-dir: ${BACKUP_DIR:../backups}
+  logo: ${STUDY_LOGO:../frontend/projects/shared/assets/uhh.png}
+  pdf-font: ${STUDY_PDF_FONT:/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf}
+  max-video-mb: ${MAX_VIDEO_MB:50}
+  media-mode: ${MEDIA_MODE:blob}
+  session-minutes: ${SESSION_MINUTES:180}
+  secure-cookie: ${SECURE_STUDY_COOKIE:false}
+  access-code: ${STUDY_ACCESS_CODE:}
+  report-zone: ${REPORT_ZONE:Europe/Berlin}

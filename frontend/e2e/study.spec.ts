@@ -1,0 +1,386 @@
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { randomBytes } from 'node:crypto';
+
+const admin = process.env['E2E_ADMIN_URL'] || 'http://127.0.0.1:18081';
+const credentials = {password: 'Oktopus!'};
+const headers = {'X-Study-Request': '1'};
+const next = (page: Page) => page.getByRole('button', {name: 'Weiter', exact: true});
+const testPass = 'synthetische Eingabe';
+const unique = () => randomBytes(32).toString('hex');
+
+async function login(request: APIRequestContext) {
+  const response = await request.post(admin + '/api/admin/login', {headers, data: credentials});
+  expect(response.ok()).toBeTruthy();
+}
+
+async function current(page: Page) {
+  const response = await page.request.get('/api/study/session');
+  expect(response.ok()).toBeTruthy();
+  return await response.json() as {step: {id: string; type: string; video?: {url: string}}; revision: number};
+}
+
+async function proceed(page: Page) {
+  const old = await current(page);
+  const response = page.waitForResponse(r => r.url().endsWith('/session/advance') && r.request().method() === 'POST');
+  await next(page).click();
+  expect((await response).ok()).toBeTruthy();
+  await expect.poll(async () => (await current(page)).revision).toBe(old.revision + 1);
+}
+
+async function questionnaire(page: Page) {
+  await page.getByLabel('Wie alt sind Sie?').fill('32');
+  await page.getByLabel('Was ist Ihre Muttersprache?').fill('Deutsch');
+  await page.getByRole('radio', {name: 'Nein'}).check();
+  await page.getByLabel('Was ist Ihr höchster Bildungsabschluss?').fill('Abitur');
+  await page.getByLabel('Was studieren Sie beziehungsweise in welchem Bereich sind Sie tätig?').fill('Sprachwissenschaft');
+}
+
+for (const explanation of [true, false]) {
+  test('Completes all trials ' + (explanation ? 'with' : 'without') + ' the explanation', async ({page, playwright}) => {
+    const researcher = await playwright.request.newContext();
+    try {
+      await login(researcher);
+      const settings = await researcher.patch(admin + '/api/admin/settings', {headers, data: {explanationEnabled: explanation}});
+      expect(settings.ok()).toBeTruthy();
+      await page.goto('/');
+      await expect(next(page)).toBeVisible();
+      await expect(page.locator('.study-card')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+      if (explanation) await page.screenshot({path: 'test-results/study-desktop.png'});
+      await next(page).click();
+      await expect(page.getByRole('heading', {name: 'Willkommen'})).toBeVisible();
+      let sawExplanation = false;
+      let trials = 0;
+      for (let i = 0; i < 108; i++) {
+        const {step} = await current(page);
+        expect(JSON.stringify(step)).not.toMatch(/gesture_meaning|development\.mp4|"meaning"|"assets"/i);
+        if (step.type === 'COMPLETION') break;
+        if (step.type === 'EXPLANATION') sawExplanation = true;
+        if (step.type === 'PARTICIPANT_IDENTIFICATION') {
+          await page.getByLabel('Vorname').fill(explanation ? 'Élodie' : 'Łucja');
+          await page.getByLabel('Nachname').fill(explanation ? 'Müller' : 'Żak');
+        }
+        if (step.type === 'QUESTIONNAIRE') await questionnaire(page);
+        if (step.type.endsWith('_QUESTION')) {
+          await page.getByLabel('Antwort:').fill(testPass);
+          if (step.type === 'STUDY_QUESTION') trials++;
+        }
+        if (step.video) await expect(page.locator('video')).toBeVisible();
+        await proceed(page);
+      }
+      await expect(page.getByRole('heading', {name: 'Vielen Dank für Ihre Teilnahme!'})).toBeVisible();
+      expect(sawExplanation).toBe(explanation);
+      expect(trials).toBe(85);
+      const sessions = await (await researcher.get(admin + '/api/admin/sessions')).json();
+      const session = sessions.find((row: {participantName: string}) => row.participantName === (explanation ? 'Élodie Müller' : 'Łucja Żak'));
+      expect(session.status).toBe('COMPLETED');
+      expect(session.condition).toBe(explanation ? 'WITH_EXPLANATION' : 'WITHOUT_EXPLANATION');
+      const csv = await researcher.get(admin + '/api/admin/sessions/' + session.id + '/answers.csv?anonymous=true&excel=true');
+      expect(await csv.text()).toContain(testPass);
+      expect(await csv.text()).not.toContain(session.participantName);
+      const questionnaireCsv = await researcher.get(admin + '/api/admin/sessions/' + session.id + '/participants.csv');
+      expect(await questionnaireCsv.text()).toContain('Sprachwissenschaft');
+      const pdf = await researcher.get(admin + '/api/admin/sessions/' + session.id + '/report.pdf');
+      expect((await pdf.body()).subarray(0, 4).toString()).toBe('%PDF');
+      if (explanation) await test.info().attach('sample-report', {body: await pdf.body(), contentType: 'application/pdf'});
+    } finally { await researcher.dispose(); }
+  });
+}
+
+test('Recovers on mobile after an interrupted response and snapshots the condition', async ({page, playwright}) => {
+  const researcher = await playwright.request.newContext();
+  try {
+    await login(researcher);
+    await researcher.patch(admin + '/api/admin/settings', {headers, data: {explanationEnabled: true}});
+    await page.setViewportSize({width: 390, height: 844});
+    await page.goto('/');
+    await expect(next(page)).toBeVisible();
+    await page.screenshot({path: 'test-results/study-mobile.png'});
+    await next(page).click();
+    await expect(page.getByRole('heading', {name: 'Willkommen'})).toBeVisible();
+    const before = await current(page);
+    await researcher.patch(admin + '/api/admin/settings', {headers, data: {explanationEnabled: false}});
+    const fresh = await playwright.request.newContext({baseURL: test.info().project.use.baseURL});
+    const newSession = await fresh.post('/api/study/sessions', {headers, data: {startKey: unique()}});
+    expect((await newSession.json()).total).toBe(96);
+    await fresh.dispose();
+
+    await page.route('**/api/study/session/advance', async route => {
+      const committed = await route.fetch();
+      expect(committed.ok()).toBeTruthy();
+      await route.abort('failed');
+    }, {times: 1});
+    await next(page).click();
+    await expect(page.getByRole('alert')).toContainText('Verbindung');
+    await next(page).click();
+    await expect(page.getByRole('heading', {name: 'Aufwandsentschädigung'})).toBeVisible();
+    expect((await current(page)).revision).toBe(before.revision + 1);
+    await page.reload();
+    await expect(page.getByRole('heading', {name: 'Aufwandsentschädigung'})).toBeVisible();
+    await proceed(page);
+    await expect(page.getByText('Anschließend bekommen Sie eine Einführung', {exact: false})).toBeVisible();
+    await proceed(page);
+    await page.getByLabel('Vorname').fill('Márta');
+    await expect.poll(async () => (await (await page.request.get('/api/study/session')).json()).draft['first-name']).toBe('Márta');
+    await page.reload();
+    await expect(page.getByLabel('Vorname')).toHaveValue('Márta');
+    expect(await page.locator('body').evaluate(el => el.scrollWidth <= window.innerWidth)).toBeTruthy();
+  } finally { await researcher.dispose(); }
+});
+
+test('Restricts the public proxy and retries a failed video without advancing', async ({page, playwright}) => {
+  const researcher = await playwright.request.newContext();
+  try {
+    await login(researcher);
+    await researcher.patch(admin + '/api/admin/settings', {headers, data: {explanationEnabled: false}});
+    const mode = await researcher.patch(admin + '/api/admin/settings', {headers, data: {realMode: true, confirmed: true}});
+    expect(mode.status()).toBe(409);
+    const denied = await page.request.get('/api/admin/sessions');
+    expect(denied.status()).toBe(404);
+    await page.goto('/');
+    await next(page).click();
+    await expect(page.getByRole('heading', {name: 'Willkommen'})).toBeVisible();
+    for (let i = 0; i < 3; i++) await proceed(page);
+    await page.getByLabel('Vorname').fill('Arina');
+    await page.getByLabel('Nachname').fill('Test');
+    await proceed(page);
+    await questionnaire(page);
+    await proceed(page);
+    await page.route('**/api/study/media/*', route => route.abort('failed'), {times: 1});
+    await proceed(page);
+    await expect(page.getByText('Das Video konnte nicht geladen werden.')).toBeVisible();
+    const before = await current(page);
+    await page.getByRole('button', {name: 'Erneut versuchen'}).click();
+    await expect(page.locator('video')).toBeVisible();
+    expect((await current(page)).revision).toBe(before.revision);
+    const media = before.step.video!.url;
+    const partial = await page.request.get(media, {headers: {Range: 'bytes=0-31'}});
+    expect(partial.status()).toBe(206);
+    expect((await partial.body()).length).toBe(32);
+    expect(partial.headers()['content-disposition']).toBeUndefined();
+  } finally { await researcher.dispose(); }
+});
+
+test('Researcher sees updates and filters the session history', async ({page, playwright}) => {
+  await page.goto(admin);
+  const password = page.getByLabel('Passwort');
+  await expect(password).toBeVisible();
+  await expect(page.getByLabel('Benutzername')).toHaveCount(0);
+  await password.fill(credentials.password);
+  await page.getByRole('button', {name: 'Anmelden'}).click();
+  await expect(page.getByText('Live verbunden')).toBeVisible();
+  const participant = await playwright.request.newContext({baseURL: test.info().project.use.baseURL});
+  try {
+    const response = await participant.post('/api/study/sessions', {headers, data: {startKey: unique()}});
+    expect(response.ok()).toBeTruthy();
+    await expect(page.getByRole('link', {name: /uninitialized#/}).first()).toBeVisible();
+    await page.screenshot({path: 'test-results/control-desktop.png'});
+    await page.getByRole('link', {name: 'Sitzungen', exact: true}).click();
+    await page.getByRole('searchbox').fill('keine-passende-sitzung');
+    await expect(page.getByText('Keine passenden Sitzungen.')).toBeVisible();
+    await page.getByRole('searchbox').fill('uninitialized');
+    await expect(page.getByRole('link', {name: /uninitialized#/}).first()).toBeVisible();
+    await page.route('**/api/admin/live', route => route.abort());
+    await page.getByRole('link', {name: 'Übersicht', exact: true}).click();
+    await expect(page.getByText('Regelmäßige Abfrage')).toBeVisible();
+    const another = await playwright.request.newContext({baseURL: test.info().project.use.baseURL});
+    try {
+      const firstTotal = Number(await page.locator('.counts dd').first().textContent());
+      const started = await another.post('/api/study/sessions', {headers, data: {startKey: unique()}});
+      expect(started.ok()).toBeTruthy();
+      await expect(page.locator('.counts dd').first()).toHaveText(String(firstTotal + 1));
+    } finally { await another.dispose(); }
+  } finally { await participant.dispose(); }
+});
+
+test('Presents the introduction and illustrated explanations on desktop and mobile', async ({page, playwright}) => {
+  const researcher = await playwright.request.newContext();
+  try {
+    await login(researcher);
+    await researcher.patch(admin + '/api/admin/settings', {headers, data: {explanationEnabled: true}});
+    await page.setViewportSize({width: 1280, height: 800});
+    await page.goto('/');
+    await next(page).click();
+    await expect(page.getByRole('heading', {name: 'Vor Beginn'})).toBeVisible();
+    await expect(page.locator('.slide-lead')).toContainText('freiwillig');
+    await expect(page.locator('.slide-note')).toContainText('Einverständniserklärung');
+    await expect(page.locator('.slide-lead strong, .slide-note strong')).toHaveCount(0);
+    await expect(page.locator('.slide-copy strong')).toContainText(['jederzeit ohne Angabe von Gründen abbrechen', '60 Minuten', 'Aufwandsentschädigung von 15 €']);
+    await page.screenshot({path: 'test-results/slide-consent-desktop.png', animations: 'disabled'});
+
+    await proceed(page);
+    await expect(page.locator('.slide-copy ol > li')).toHaveCount(3);
+    await expect(page.locator('.slide-note')).toContainText('keine Kontodaten');
+    await expect(page.locator('.slide-note strong')).toHaveCount(0);
+    await proceed(page);
+    await expect(page.locator('.slide-copy ol > li')).toHaveCount(4);
+    await expect(page.locator('.slide-copy ol strong')).toHaveCount(0);
+
+    async function jump(position: number) {
+      await page.getByRole('button', {name: 'Studienkonsole öffnen'}).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByLabel('Befehl').fill('jump ' + position);
+      await dialog.getByRole('button', {name: 'Ausführen'}).click();
+      await expect(dialog).not.toBeVisible();
+    }
+
+    await jump(9);
+    await expect(page.getByRole('heading', {name: 'Formstrategie'})).toBeVisible();
+    await expect(page.getByRole('img', {name: 'Illustration einer Brille und der Beispielgebärde'})).toBeVisible();
+    await expect(page.locator('.example-caption strong')).toHaveText('BRILLE');
+    const video = page.getByLabel('Video zur Gebärde');
+    await expect(video).toBeVisible();
+    const text = page.locator('.slide-copy');
+    expect((await text.boundingBox())!.x).toBeLessThan((await video.boundingBox())!.x);
+    await page.screenshot({path: 'test-results/slide-explanation-desktop.png', animations: 'disabled'});
+
+    await page.setViewportSize({width: 390, height: 844});
+    const textBox = (await text.boundingBox())!;
+    expect((await video.boundingBox())!.y).toBeGreaterThanOrEqual(textBox.y + textBox.height);
+    expect(await page.locator('.step-body').evaluate(region => region.scrollWidth <= region.clientWidth)).toBeTruthy();
+    await expect(next(page)).toBeInViewport();
+    await page.screenshot({path: 'test-results/slide-explanation-mobile.png', animations: 'disabled'});
+
+    await jump(15);
+    await expect(page.locator('.slide-copy ol > li')).toHaveText(['Handform', 'Handorientierung', 'Artikulationsort', 'Bewegung']);
+    await expect(page.locator('.slide-note strong')).toHaveText('einem oder mehreren');
+    await expect(page.locator('.slide-illustration')).toHaveCount(0);
+
+    await jump(21);
+    await page.setViewportSize({width: 1280, height: 720});
+    const answer = page.getByLabel('Antwort:');
+    await expect(answer).toBeVisible();
+    expect((await answer.boundingBox())!.x).toBeGreaterThan((await video.boundingBox())!.x);
+    await page.screenshot({path: 'test-results/slide-trial-desktop.png', animations: 'disabled'});
+
+    await jump(106);
+    await expect(page.getByRole('heading', {name: 'Vielen Dank für Ihre Teilnahme!'})).toBeVisible();
+    await expect(page.locator('.slide-note')).toContainText('unterschreiben Sie es handschriftlich');
+    await expect(page.locator('.slide-note')).toContainText('arina.poluyanskaya@studium.uni-hamburg.de');
+    await expect(page.locator('.slide-note strong')).toHaveCount(0);
+
+    await researcher.patch(admin + '/api/admin/settings', {headers, data: {explanationEnabled: false}});
+    const fresh = await playwright.request.newContext({baseURL: test.info().project.use.baseURL});
+    try {
+      const response = await fresh.post('/api/study/sessions', {headers, data: {startKey: unique(), jumpTo: 4}});
+      expect(response.ok()).toBeTruthy();
+      const blocks = (await response.json()).step.slide.blocks;
+      expect(blocks[0].items).toHaveLength(3);
+      expect(blocks[0].items.join(' ')).not.toContain('Einführung zum Thema');
+    } finally { await fresh.dispose(); }
+  } finally { await researcher.dispose(); }
+});
+
+test('Compact branding, rehearsal navigation, one-step correction and one-shot video', async ({page, playwright}) => {
+  const researcher = await playwright.request.newContext();
+  try {
+    await login(researcher);
+    await researcher.patch(admin + '/api/admin/settings', {headers, data: {explanationEnabled: false}});
+    await page.setViewportSize({width: 320, height: 700});
+    await page.goto('/');
+    const openConsole = page.getByRole('button', {name: 'Studienkonsole öffnen'});
+    await expect(openConsole).toBeVisible();
+    expect((await page.locator('.university').boundingBox())!.height).toBeLessThan(62);
+    expect(await page.locator('body').evaluate(body => body.scrollWidth)).toBeLessThanOrEqual(320);
+    await page.screenshot({path: 'test-results/compact-mobile.png', animations: 'disabled'});
+
+    async function command(text: string) {
+      await openConsole.click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByLabel('Befehl').fill(text);
+      await dialog.getByRole('button', {name: 'Ausführen'}).click();
+      await expect(dialog).not.toBeVisible();
+    }
+
+    await openConsole.click();
+    const commandInput = page.getByRole('dialog').getByLabel('Befehl');
+    expect(await commandInput.getAttribute('placeholder')).toBeNull();
+    await expect(page.getByRole('dialog')).not.toContainText(/jump|reset|Schritte/);
+    await page.screenshot({path: 'test-results/study-command-mobile.png', animations: 'disabled'});
+    await commandInput.fill('unknown');
+    await page.getByRole('dialog').getByRole('button', {name: 'Ausführen'}).click();
+    await expect(page.getByRole('dialog').getByRole('alert')).toHaveText('Unbekannter Befehl.');
+    await page.getByRole('dialog').getByRole('button', {name: 'Schließen'}).click();
+    await expect(page.getByRole('dialog')).not.toBeVisible();
+    expect(await page.locator('.university-mark').evaluate(mark => {
+      const logo = mark.querySelector('img')!;
+      return Math.abs(mark.getBoundingClientRect().height - logo.getBoundingClientRect().height);
+    })).toBeLessThan(1);
+
+    await page.setViewportSize({width: 320, height: 480});
+    await command('jump 6');
+    await expect(page.getByText('Schritt 6 von 96')).toBeVisible();
+    const body = page.locator('.step-body');
+    await body.evaluate(region => { region.scrollTop = region.scrollHeight; });
+    expect(await body.evaluate(region => region.scrollTop)).toBeGreaterThan(0);
+    const footer = page.locator('.step-footer');
+    const before = (await footer.boundingBox())!;
+    expect(before.y + before.height).toBeLessThanOrEqual(480);
+
+    let loadVideo!: () => void;
+    const waitForVideo = new Promise<void>(resolve => { loadVideo = resolve; });
+    await page.route('**/api/study/media/*', async route => {
+      await waitForVideo;
+      await route.continue();
+    }, {times: 1});
+    const stage = page.locator('.player-stage');
+    let waitingHeight = 0;
+    try {
+      await command('jump 19');
+      await expect(page.getByText('Schritt 19 von 96')).toBeVisible();
+      await expect(stage.getByRole('status')).toContainText('Das nächste Video wird geladen');
+      await expect.poll(() => body.evaluate(region => region.scrollTop)).toBe(0);
+      expect(await page.evaluate(() => window.scrollY)).toBe(0);
+      expect((await footer.boundingBox())!.y).toBeCloseTo(before.y);
+      waitingHeight = (await stage.boundingBox())!.height;
+      await page.screenshot({path: 'test-results/study-loading-mobile.png', animations: 'disabled'});
+    } finally { loadVideo(); }
+    const video = page.locator('video');
+    await expect(video).toBeVisible();
+    expect((await stage.boundingBox())!.height).toBeCloseTo(waitingHeight);
+    expect((await footer.boundingBox())!.y).toBeCloseTo(before.y);
+    await page.setViewportSize({width: 320, height: 700});
+    expect(await video.evaluate((player: HTMLVideoElement) => ({
+      autoplay: player.autoplay, loop: player.loop,
+      contextMenuBlocked: !player.dispatchEvent(new MouseEvent('contextmenu', {bubbles: true, cancelable: true})),
+      noDownload: player.getAttribute('controlslist')?.includes('nodownload'),
+    }))).toEqual({autoplay: true, loop: false, contextMenuBlocked: true, noDownload: true});
+    await expect.poll(() => video.evaluate((player: HTMLVideoElement) => player.ended)).toBe(true);
+    await page.getByRole('button', {name: 'Video neu starten'}).click();
+    await expect.poll(() => video.evaluate((player: HTMLVideoElement) => !player.ended && player.currentTime < player.duration)).toBe(true);
+
+    await page.getByLabel('Antwort:').fill('Erste Antwort');
+    await proceed(page);
+    await page.getByLabel('Antwort:').fill('Aktueller Entwurf');
+    await page.getByRole('button', {name: 'Zurück'}).click();
+    await expect(page.getByLabel('Antwort:')).toHaveValue('Erste Antwort');
+    await expect(page.getByRole('button', {name: 'Zurück'})).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByLabel('Antwort:')).toHaveValue('Erste Antwort');
+    await page.getByLabel('Antwort:').fill('Korrigierte Antwort');
+    await proceed(page);
+    await expect(page.getByLabel('Antwort:')).toHaveValue('Aktueller Entwurf');
+    await expect(page.getByRole('button', {name: 'Zurück'})).toHaveCount(0);
+
+    await page.setViewportSize({width: 1280, height: 720});
+    const controlPage = await page.context().newPage();
+    try {
+      await controlPage.goto(admin);
+      await controlPage.getByLabel('Passwort').fill(credentials.password);
+      await controlPage.getByRole('button', {name: 'Anmelden'}).click();
+      const session = controlPage.locator('.overview-grid .active');
+      await expect(session.getByRole('heading', {name: 'Aktuelle Sitzung'})).toBeVisible();
+
+      await command('jump 96');
+      await expect(page.getByRole('heading', {name: 'Vielen Dank für Ihre Teilnahme!'})).toBeVisible();
+      await expect(session.getByRole('heading', {name: 'Studie abgeschlossen'})).toBeVisible();
+      await expect(session.getByRole('progressbar')).toHaveAttribute('value', '100');
+      await expect(session.getByText('Schritt 96 von 96', {exact: false})).toBeVisible();
+      await controlPage.screenshot({path: 'test-results/study-completed-dashboard.png', animations: 'disabled'});
+    } finally { await controlPage.close(); }
+    await command('reset');
+    await expect(page.getByRole('heading', {name: 'Wahrnehmung und Interpretation von Gebärden'})).toBeVisible();
+    await page.screenshot({path: 'test-results/compact-desktop.png', animations: 'disabled'});
+    await page.reload();
+    await expect(page.getByRole('heading', {name: 'Wahrnehmung und Interpretation von Gebärden'})).toBeVisible();
+  } finally { await researcher.dispose(); }
+});

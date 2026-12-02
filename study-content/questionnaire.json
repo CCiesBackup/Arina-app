@@ -1,0 +1,71 @@
+{
+  "id": "demographics-v1",
+  "version": "1.1.0-provisional",
+  "finalized": false,
+  "questions": [
+    {
+      "id": "age",
+      "label": "Wie alt sind Sie?",
+      "type": "NUMBER",
+      "required": true,
+      "min": 18,
+      "max": 130
+    },
+    {
+      "id": "native-language",
+      "label": "Was ist Ihre Muttersprache?",
+      "type": "TEXT",
+      "required": true,
+      "maxLength": 160
+    },
+    {
+      "id": "airplane",
+      "label": "Sind Sie ein Flugzeug?",
+      "type": "SINGLE_CHOICE",
+      "required": true,
+      "options": [
+        "Ja",
+        "Nein"
+      ]
+    },
+    {
+      "id": "education",
+      "label": "Was ist Ihr höchster Bildungsabschluss?",
+      "type": "TEXT",
+      "required": true,
+      "maxLength": 200
+    },
+    {
+      "id": "field",
+      "label": "Was studieren Sie beziehungsweise in welchem Bereich sind Sie tätig?",
+      "type": "MULTILINE",
+      "required": true,
+      "maxLength": 400
+    },
+    {
+      "id": "sign-language-experience",
+      "label": "Wie schätzen Sie Ihre Erfahrung mit Gebärdensprache ein?",
+      "type": "DROPDOWN",
+      "required": false,
+      "options": [
+        "Keine Erfahrung",
+        "Wenig Erfahrung",
+        "Einige Erfahrung",
+        "Viel Erfahrung"
+      ]
+    },
+    {
+      "id": "sign-language-contexts",
+      "label": "In welchen Zusammenhängen hatten Sie bereits Kontakt mit Gebärdensprache? (Mehrfachauswahl möglich)",
+      "type": "MULTIPLE_CHOICE",
+      "required": false,
+      "options": [
+        "Im persönlichen Umfeld",
+        "In der Schule, im Studium oder im Beruf",
+        "In Kursen oder Workshops",
+        "Über Medien oder soziale Netzwerke",
+        "In einem anderen Zusammenhang"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "version": "1.0.0",
+  "developmentFile": "development.mp4",
+  "overrides": {
+    "explanation-7": {
+      "file": "explanation-7.mp4"
+    }
+  }
+}

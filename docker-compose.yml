@@ -1,0 +1,78 @@
+name: hamburg-study
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${STUDY_DB_NAME:-hamburg_study}
+      POSTGRES_USER: study
+      POSTGRES_PASSWORD: &database-password ${POSTGRES_PASSWORD:-hamburg-study-local}
+    volumes:
+      - research-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U study -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+    restart: unless-stopped
+    networks: [backend-data]
+  backend:
+    build: ./backend
+    depends_on:
+      postgres: {condition: service_healthy}
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${STUDY_DB_NAME:-hamburg_study}
+      SPRING_DATASOURCE_USERNAME: study
+      SPRING_DATASOURCE_PASSWORD: *database-password
+      STUDY_ACCESS_CODE: ${STUDY_ACCESS_CODE:-}
+      SESSION_MINUTES: ${SESSION_MINUTES:-180}
+      SECURE_STUDY_COOKIE: ${SECURE_STUDY_COOKIE:-false}
+      REPORT_ZONE: ${REPORT_ZONE:-Europe/Berlin}
+      MAX_VIDEO_MB: ${MAX_VIDEO_MB:-50}
+      MEDIA_MODE: ${MEDIA_MODE:-blob}
+      STUDY_CONTENT_DIR: /app/study-content
+      VIDEO_DIR: /app/videos
+      STUDY_LOGO: /app/uhh.png
+      BACKUP_DIR: /app/backups
+    volumes:
+      - ./study-content:/app/study-content:ro
+      - ./videos:/app/videos:ro
+      - ./frontend/projects/shared/assets/uhh.png:/app/uhh.png:ro
+      - ./backups:/app/backups:ro
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8080/internal/health"]
+      interval: 10s
+      timeout: 4s
+      start_period: 30s
+      retries: 10
+    restart: unless-stopped
+    networks: [backend-data, applications]
+  study-app:
+    build:
+      context: .
+      dockerfile: infrastructure/nginx/Dockerfile
+      args: {APP: study-app}
+    depends_on:
+      backend: {condition: service_healthy}
+    ports:
+      - "127.0.0.1:${PARTICIPANT_PORT:-18080}:8080"
+    restart: unless-stopped
+    networks: [applications]
+  control-panel:
+    build:
+      context: .
+      dockerfile: infrastructure/nginx/Dockerfile
+      args: {APP: control-panel}
+    depends_on:
+      backend: {condition: service_healthy}
+    ports:
+      - "127.0.0.1:${CONTROL_PORT:-18081}:8080"
+    restart: unless-stopped
+    networks: [applications]
+volumes:
+  research-db-data:
+    name: ${STUDY_DB_VOLUME:-${COMPOSE_PROJECT_NAME}-postgres-data}
+networks:
+  backend-data:
+    internal: true
+  applications: {}
