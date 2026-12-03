@@ -1,5 +1,5 @@
 {
-  "version": "1.2.1",
+  "version": "1.2.2",
   "steps": [
     {
       "id": "welcome",
@@ -86,12 +86,14 @@
           {
             "kind": "STEPS",
             "items": [
-              "Sie erhalten Informationen zur Teilnahme und beantworten einige Fragen zu Ihrer Person.",
+              "Zunächst erhalten Sie einige kurze Informationen zum Ablauf der Untersuchung, die ebenfalls auf dem Informationsblatt stehen.",
+              "Danach unterschreiben Sie die Einverständniserklärung und füllen den Hintergrundfragebogen aus.",
               "Anschließend bekommen Sie eine Einführung zum Thema Ikonizität in Gebärdensprachen.",
               "Danach sehen Sie einige Beispiele und Übungsdurchgänge.",
-              "Im Hauptteil sehen Sie nacheinander kurze Gebärdenvideos. Sie geben jeweils ein, welche Bedeutung Sie vermuten."
+              "Im Hauptteil sehen Sie nacheinander verschiedene Gebärden als kurze Videos. Ihre Aufgabe ist es, die Bedeutung jeder Gebärde zu vermuten und Ihre Antwort in das vorgesehene Feld einzugeben.",
+              "Denken Sie zum Schluss bitte daran, die unterschriebene Einverständniserklärung sowie das Abrechnungsformular inklusive der Info zu Ihren Kontodaten an arina.poluyanskaya@studium.uni-hamburg.de zu schicken."
             ],
-            "omitWithoutExplanation": 1
+            "omitWithoutExplanation": 2
           }
         ]
       }
@@ -99,14 +101,14 @@
     {
       "id": "identify",
       "type": "PARTICIPANT_IDENTIFICATION",
-      "title": "Lass uns kennenlernen!"
+      "title": "Angaben zu Ihrer Person"
     },
     {
       "id": "demographics",
       "type": "QUESTIONNAIRE",
-      "title": "Lass uns kennenlernen!",
+      "title": "Hintergrundfragebogen",
       "content": [
-        "Bitte beantworten Sie die folgenden Fragen."
+        "Bitte füllen Sie den Fragebogen aus."
       ],
       "questionnaireId": "demographics-v1"
     },
@@ -2204,8 +2206,7 @@
         }
       ]
     },
-
-{
+    {
       "id": "study-86",
       "type": "STUDY_QUESTION",
       "title": "Gebärde 86",
@@ -2225,7 +2226,6 @@
         }
       ]
     },
-
     {
       "id": "study-87",
       "type": "STUDY_QUESTION",
@@ -2246,7 +2246,6 @@
         }
       ]
     },
-
     {
       "id": "complete",
       "type": "COMPLETION",
@@ -2260,7 +2259,7 @@
           },
           {
             "kind": "NOTE",
-            "text": "Bitte füllen Sie das Formular für die Aufwandsentschädigung in Höhe von 15 € vollständig aus und unterschreiben Sie es handschriftlich. Senden Sie das unterschriebene Formular anschließend per E-Mail an arina.poluyanskaya@studium.uni-hamburg.de."
+            "text": "Bitte füllen Sie das Formular für die Aufwandsentschädigung in Höhe von 15 € vollständig aus und unterschreiben Sie es handschriftlich. Senden Sie es zusammen mit der unterschriebenen Einverständniserklärung per E-Mail an arina.poluyanskaya@studium.uni-hamburg.de."
           }
         ]
       }

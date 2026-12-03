@@ -3,7 +3,7 @@
 Die 93 Dateien liegen im Ordner `videos`. Die Foliennummern beziehen sich auf die PowerPoint-Präsentation.
 Die sechs Erklärungsvideos stammen aus der Präsentation. Die 87 Übungs- und Hauptclips sind Kopien für den Probelauf. Im Hauptteil steht das Wort **Test** in jeder Bedeutung im Bericht.
 
-Für die Datenerhebung werden die beiden Übungsdateien und die 85 Dateien im Hauptteil durch die vorgesehenen Originalclips ersetzt. Die Übungsdateien behalten ihre Namen. Für den Hauptteil gilt das Format `study-<Bedeutung>-<Nummer>.mp4` mit der geprüften Bedeutung und der Gebärdennummer aus der Tabelle.
+Für die Datenerhebung werden die beiden Übungsdateien und die 85 Dateien im Hauptteil durch die vorgesehenen Originalclips ersetzt. Hinzu kommen die Originalclips für die Gebärden 86 und 87. Die Übungsdateien behalten ihre Namen. Für alle 87 Dateien im Hauptteil gilt das Format `study-<Bedeutung>-<Nummer>.mp4` mit der geprüften Bedeutung und der Gebärdennummer.
 
 ## Erklärung
 

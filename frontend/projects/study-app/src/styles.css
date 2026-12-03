@@ -73,17 +73,10 @@ study-page {
   padding: .65rem var(--step-padding); background: var(--paper);
 }
 .step-footer .error { margin-bottom: .55rem; }
-.welcome-layout { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); min-height: 23rem; }
-.welcome-intro { padding: clamp(1.35rem, 4.5vw, 3.15rem); align-self: center; }
+.welcome-intro { padding: clamp(1.35rem, 4.5vw, 3.15rem); }
 .welcome h1 { font-size: clamp(2.35rem, 4.65vw, 3.25rem); text-wrap: balance; margin-bottom: .75em; }
 .intro-label { color: var(--teal-dark); font-weight: 650; margin-bottom: 1.25rem; }
 .welcome input { margin-top: .4rem; margin-bottom: .85rem; max-width: 22rem; display: block; }
-.appointment { background: var(--teal-light); display: grid; align-content: center; padding: clamp(1.6rem, 4vw, 2.8rem); }
-.appointment h2 { font-size: 1.15rem; margin: 0 0 .55rem; }
-.appointment dl { margin: 0; }
-.appointment dl div { padding: .8rem 0; border-top: 1px solid #bccec7; }
-.appointment dt { color: var(--muted); font-size: .9rem; }
-.appointment dd { font-weight: 650; margin: 0; }
 .study-progress { flex: none; display: grid; grid-template-columns: 1fr auto; gap: .45rem; color: var(--muted); font-size: .91rem; margin-bottom: .85rem; }
 .study-progress progress { grid-column: 1 / -1; }
 .step-fields { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
@@ -125,7 +118,6 @@ study-page {
 @media (prefers-reduced-motion: reduce) { .loading-track::after { animation: none; } }
 [hidden] { display: none !important; }
 @media (max-width: 690px) {
-  .welcome-layout { grid-template-columns: 1fr; min-height: 0; }
   .step-body { padding-block-start: .9rem; }
   .strategy-slide { gap: .8rem; }
   .strategy-slide .slide-copy { font-size: 1rem; }
@@ -138,9 +130,6 @@ study-page {
   .video-card textarea { min-height: 3.5rem; }
   .player-actions button { padding-block: .35rem; }
   .welcome h1 { font-size: clamp(1.95rem, 8.6vw, 2.45rem); }
-  .appointment { border-top: 1px solid var(--line); }
-  .appointment dl { display: grid; grid-template-columns: 1fr 1fr; column-gap: .9rem; }
-  .appointment dl div:last-child { grid-column: 1 / -1; }
 }
 
 .console-toggle {

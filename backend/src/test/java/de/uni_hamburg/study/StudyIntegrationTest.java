@@ -1,6 +1,9 @@
 package de.uni_hamburg.study;
 
 import static org.assertj.core.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -19,6 +22,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.*;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.*;
@@ -31,6 +35,7 @@ class StudyIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate db;
+    @MockitoSpyBean VideoCatalog videos;
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry props) {
@@ -105,7 +110,19 @@ class StudyIntegrationTest {
         JsonNode state = current(a);
         for (int i = 0; i < 3; i++) state = advance(a, state, Map.of());
         state = advance(a, state, Map.of("first-name", "Élodie", "last-name", "von Test"));
-        state = advance(a, state, Map.of("age", 31, "native-language", "Deutsch", "airplane", "Nein", "education", "Abitur", "field", "Forschung"));
+        state = advance(a, state, Map.ofEntries(
+                Map.entry("age", "31 - 45 Jahre"),
+                Map.entry("sex", "keine Angabe"),
+                Map.entry("highest-degree", "Bachelor"),
+                Map.entry("field", "Sprachwissenschaft"),
+                Map.entry("native-languages", "Deutsch"),
+                Map.entry("active-languages", "Englisch"),
+                Map.entry("birth-country", "Deutschland"),
+                Map.entry("childhood-countries", "Deutschland"),
+                Map.entry("parents-non-german", "Nein"),
+                Map.entry("sign-language", "Nein"),
+                Map.entry("deaf-people", "Nein"),
+                Map.entry("similar-studies", "Nein")));
         while (!state.path("step").path("id").asText().equals("explanation-7")) state = advance(a, state, Map.of());
         String video = state.path("step").path("video").path("url").asText();
         assertThat(video).matches("/api/study/media/[a-f0-9-]{36}");
@@ -132,6 +149,8 @@ class StudyIntegrationTest {
 
     @Test
     void refusesRealModeBeforePreflightAndServesSseOnlyToResearcher() throws Exception {
+        doReturn(new VideoCatalog.Inventory(95, 94, List.of("study-87"), List.of(), false, true, Map.of()))
+                .when(videos).scan(any(), eq(true));
         mvc.perform(post("/api/admin/login").header("X-Study-Request", "1").header("X-Study-Proxy", "researcher")
                 .contentType("application/json").content("{\"password\":\"wrong-password\"}"))
                 .andExpect(status().isUnauthorized());
@@ -178,8 +197,8 @@ class StudyIntegrationTest {
         Cookie cookie = startAt(20).getResponse().getCookie("STUDY_SESSION");
         JsonNode state = current(cookie);
         JsonNode end = result(mvc.perform(post("/api/study/session/jump").cookie(cookie).header("X-Study-Request", "1")
-                .contentType("application/json").content(json.writeValueAsString(Map.of("position", 96, "revision", state.path("revision").asInt())))));
-        assertThat(end.path("position").asInt()).isEqualTo(96);
+                .contentType("application/json").content(json.writeValueAsString(Map.of("position", 98, "revision", state.path("revision").asInt())))));
+        assertThat(end.path("position").asInt()).isEqualTo(98);
         assertThat(end.path("status").asText()).isEqualTo("COMPLETED");
         mvc.perform(post("/api/study/session/reset").cookie(cookie).header("X-Study-Request", "1"))
                 .andExpect(status().isOk()).andExpect(cookie().maxAge("STUDY_SESSION", 0))

@@ -7,6 +7,9 @@ const headers = {'X-Study-Request': '1'};
 const next = (page: Page) => page.getByRole('button', {name: 'Weiter', exact: true});
 const testPass = 'synthetische Eingabe';
 const unique = () => randomBytes(32).toString('hex');
+const trialCount = 87;
+const totalWithExplanation = 108;
+const totalWithoutExplanation = 98;
 
 async function login(request: APIRequestContext) {
   const response = await request.post(admin + '/api/admin/login', {headers, data: credentials});
@@ -28,11 +31,21 @@ async function proceed(page: Page) {
 }
 
 async function questionnaire(page: Page) {
-  await page.getByLabel('Wie alt sind Sie?').fill('32');
-  await page.getByLabel('Was ist Ihre Muttersprache?').fill('Deutsch');
-  await page.getByRole('radio', {name: 'Nein'}).check();
-  await page.getByLabel('Was ist Ihr höchster Bildungsabschluss?').fill('Abitur');
-  await page.getByLabel('Was studieren Sie beziehungsweise in welchem Bereich sind Sie tätig?').fill('Sprachwissenschaft');
+  await expect(page.getByRole('heading', {name: 'Hintergrundfragebogen'})).toBeVisible();
+  const choose = (question: string, answer: string) => page.getByRole('group', {name: question})
+    .getByRole('radio', {name: answer, exact: true}).check();
+  await choose('Wie alt sind Sie?', '31 - 45 Jahre');
+  await choose('Wie beschreiben Sie Ihr Geschlecht?', 'keine Angabe');
+  await choose('Was ist Ihr höchster Bildungsabschluss?', 'Bachelor');
+  await page.getByLabel('Was studieren Sie bzw. in welchem Bereich sind Sie tätig?').fill('Sprachwissenschaft');
+  await page.getByLabel('Welche Sprache(n) haben Sie als Erstsprache(n) erworben?').fill('Deutsch');
+  await page.getByLabel('Welche weitere(n) Sprache(n) sprechen oder verwenden Sie regelmäßig').fill('Englisch');
+  await page.getByLabel('In welchem Land sind Sie geboren?').fill('Deutschland');
+  await page.getByLabel('In welchem Land bzw. in welchen Ländern sind Sie überwiegend aufgewachsen?').fill('Deutschland');
+  await choose('Ist mindestens ein Elternteil außerhalb Deutschlands geboren?', 'Nein');
+  await choose('Haben Sie vor dieser Studie bereits eine Gebärdensprache gelernt oder verwendet?', 'Nein');
+  await choose('Haben Sie regelmäßig Kontakt zu gebärdensprachlichen Personen?', 'Nein');
+  await choose('Haben Sie schon einmal an einer ähnlichen Studie oder Aufgabe teilgenommen', 'Nein');
 }
 
 for (const explanation of [true, false]) {
@@ -50,7 +63,8 @@ for (const explanation of [true, false]) {
       await expect(page.getByRole('heading', {name: 'Willkommen'})).toBeVisible();
       let sawExplanation = false;
       let trials = 0;
-      for (let i = 0; i < 108; i++) {
+      const total = explanation ? totalWithExplanation : totalWithoutExplanation;
+      for (let i = 0; i < total; i++) {
         const {step} = await current(page);
         expect(JSON.stringify(step)).not.toMatch(/gesture_meaning|development\.mp4|"meaning"|"assets"/i);
         if (step.type === 'COMPLETION') break;
@@ -62,14 +76,14 @@ for (const explanation of [true, false]) {
         if (step.type === 'QUESTIONNAIRE') await questionnaire(page);
         if (step.type.endsWith('_QUESTION')) {
           await page.getByLabel('Antwort:').fill(testPass);
-          if (step.type === 'STUDY_QUESTION') trials++;
+          if (step.type === 'STUDY_QUESTION') expect(step.id).toBe(`study-${++trials}`);
         }
         if (step.video) await expect(page.locator('video')).toBeVisible();
         await proceed(page);
       }
       await expect(page.getByRole('heading', {name: 'Vielen Dank für Ihre Teilnahme!'})).toBeVisible();
       expect(sawExplanation).toBe(explanation);
-      expect(trials).toBe(85);
+      expect(trials).toBe(trialCount);
       const sessions = await (await researcher.get(admin + '/api/admin/sessions')).json();
       const session = sessions.find((row: {participantName: string}) => row.participantName === (explanation ? 'Élodie Müller' : 'Łucja Żak'));
       expect(session.status).toBe('COMPLETED');
@@ -78,7 +92,9 @@ for (const explanation of [true, false]) {
       expect(await csv.text()).toContain(testPass);
       expect(await csv.text()).not.toContain(session.participantName);
       const questionnaireCsv = await researcher.get(admin + '/api/admin/sessions/' + session.id + '/participants.csv');
-      expect(await questionnaireCsv.text()).toContain('Sprachwissenschaft');
+      const questionnaireExport = await questionnaireCsv.text();
+      expect(questionnaireExport).toContain('Sprachwissenschaft');
+      expect(questionnaireExport).toContain('31 - 45 Jahre');
       const pdf = await researcher.get(admin + '/api/admin/sessions/' + session.id + '/report.pdf');
       expect((await pdf.body()).subarray(0, 4).toString()).toBe('%PDF');
       if (explanation) await test.info().attach('sample-report', {body: await pdf.body(), contentType: 'application/pdf'});
@@ -101,7 +117,7 @@ test('Recovers on mobile after an interrupted response and snapshots the conditi
     await researcher.patch(admin + '/api/admin/settings', {headers, data: {explanationEnabled: false}});
     const fresh = await playwright.request.newContext({baseURL: test.info().project.use.baseURL});
     const newSession = await fresh.post('/api/study/sessions', {headers, data: {startKey: unique()}});
-    expect((await newSession.json()).total).toBe(96);
+    expect((await newSession.json()).total).toBe(totalWithoutExplanation);
     await fresh.dispose();
 
     await page.route('**/api/study/session/advance', async route => {
@@ -132,8 +148,8 @@ test('Restricts the public proxy and retries a failed video without advancing', 
   try {
     await login(researcher);
     await researcher.patch(admin + '/api/admin/settings', {headers, data: {explanationEnabled: false}});
-    const mode = await researcher.patch(admin + '/api/admin/settings', {headers, data: {realMode: true, confirmed: true}});
-    expect(mode.status()).toBe(409);
+    const mode = await researcher.patch(admin + '/api/admin/settings', {headers, data: {realMode: true, confirmed: false}});
+    expect(mode.status()).toBe(400);
     const denied = await page.request.get('/api/admin/sessions');
     expect(denied.status()).toBe(404);
     await page.goto('/');
@@ -212,7 +228,7 @@ test('Presents the introduction and illustrated explanations on desktop and mobi
     await expect(page.locator('.slide-note')).toContainText('keine Kontodaten');
     await expect(page.locator('.slide-note strong')).toHaveCount(0);
     await proceed(page);
-    await expect(page.locator('.slide-copy ol > li')).toHaveCount(4);
+    await expect(page.locator('.slide-copy ol > li')).toHaveCount(6);
     await expect(page.locator('.slide-copy ol strong')).toHaveCount(0);
 
     async function jump(position: number) {
@@ -252,9 +268,10 @@ test('Presents the introduction and illustrated explanations on desktop and mobi
     expect((await answer.boundingBox())!.x).toBeGreaterThan((await video.boundingBox())!.x);
     await page.screenshot({path: 'test-results/slide-trial-desktop.png', animations: 'disabled'});
 
-    await jump(106);
+    await jump(totalWithExplanation);
     await expect(page.getByRole('heading', {name: 'Vielen Dank für Ihre Teilnahme!'})).toBeVisible();
     await expect(page.locator('.slide-note')).toContainText('unterschreiben Sie es handschriftlich');
+    await expect(page.locator('.slide-note')).toContainText('unterschriebenen Einverständniserklärung');
     await expect(page.locator('.slide-note')).toContainText('arina.poluyanskaya@studium.uni-hamburg.de');
     await expect(page.locator('.slide-note strong')).toHaveCount(0);
 
@@ -264,7 +281,7 @@ test('Presents the introduction and illustrated explanations on desktop and mobi
       const response = await fresh.post('/api/study/sessions', {headers, data: {startKey: unique(), jumpTo: 4}});
       expect(response.ok()).toBeTruthy();
       const blocks = (await response.json()).step.slide.blocks;
-      expect(blocks[0].items).toHaveLength(3);
+      expect(blocks[0].items).toHaveLength(5);
       expect(blocks[0].items.join(' ')).not.toContain('Einführung zum Thema');
     } finally { await fresh.dispose(); }
   } finally { await researcher.dispose(); }
@@ -308,7 +325,7 @@ test('Compact branding, rehearsal navigation, one-step correction and one-shot v
 
     await page.setViewportSize({width: 320, height: 480});
     await command('jump 6');
-    await expect(page.getByText('Schritt 6 von 96')).toBeVisible();
+    await expect(page.getByText(`Schritt 6 von ${totalWithoutExplanation}`)).toBeVisible();
     const body = page.locator('.step-body');
     await body.evaluate(region => { region.scrollTop = region.scrollHeight; });
     expect(await body.evaluate(region => region.scrollTop)).toBeGreaterThan(0);
@@ -326,7 +343,7 @@ test('Compact branding, rehearsal navigation, one-step correction and one-shot v
     let waitingHeight = 0;
     try {
       await command('jump 19');
-      await expect(page.getByText('Schritt 19 von 96')).toBeVisible();
+      await expect(page.getByText(`Schritt 19 von ${totalWithoutExplanation}`)).toBeVisible();
       await expect(stage.getByRole('status')).toContainText('Das nächste Video wird geladen');
       await expect.poll(() => body.evaluate(region => region.scrollTop)).toBe(0);
       expect(await page.evaluate(() => window.scrollY)).toBe(0);
@@ -370,11 +387,11 @@ test('Compact branding, rehearsal navigation, one-step correction and one-shot v
       const session = controlPage.locator('.overview-grid .active');
       await expect(session.getByRole('heading', {name: 'Aktuelle Sitzung'})).toBeVisible();
 
-      await command('jump 96');
+      await command(`jump ${totalWithoutExplanation}`);
       await expect(page.getByRole('heading', {name: 'Vielen Dank für Ihre Teilnahme!'})).toBeVisible();
       await expect(session.getByRole('heading', {name: 'Studie abgeschlossen'})).toBeVisible();
       await expect(session.getByRole('progressbar')).toHaveAttribute('value', '100');
-      await expect(session.getByText('Schritt 96 von 96', {exact: false})).toBeVisible();
+      await expect(session.getByText(`Schritt ${totalWithoutExplanation} von ${totalWithoutExplanation}`, {exact: false})).toBeVisible();
       await controlPage.screenshot({path: 'test-results/study-completed-dashboard.png', animations: 'disabled'});
     } finally { await controlPage.close(); }
     await command('reset');
