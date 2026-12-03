@@ -30,7 +30,5 @@ study:
   pdf-font: ${STUDY_PDF_FONT:/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf}
   max-video-mb: ${MAX_VIDEO_MB:50}
   media-mode: ${MEDIA_MODE:blob}
-  session-minutes: ${SESSION_MINUTES:180}
   secure-cookie: ${SECURE_STUDY_COOKIE:false}
-  access-code: ${STUDY_ACCESS_CODE:}
   report-zone: ${REPORT_ZONE:Europe/Berlin}

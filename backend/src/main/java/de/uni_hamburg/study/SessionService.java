@@ -3,12 +3,10 @@ package de.uni_hamburg.study;
 import static de.uni_hamburg.study.Protocol.*;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.TextNode;
 import jakarta.persistence.EntityManager;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
-import java.security.MessageDigest;
 import java.time.*;
 import java.util.*;
 import org.springframework.http.HttpStatus;
@@ -26,6 +24,7 @@ class SessionService {
     private final StudyData data;
     private final ContentCatalog content;
     private final VideoCatalog videos;
+    private final StudyAccess access;
     private final StudyApplication.Options options;
     private final EntityManager em;
     private final Clock clock;
@@ -34,12 +33,13 @@ class SessionService {
     record Started(String token, State state) {}
 
     SessionService(SessionRepository sessions, SettingsRepository settings, StudyData data, ContentCatalog content,
-                   VideoCatalog videos, StudyApplication.Options options, EntityManager em, Clock clock, LiveUpdates live) {
+                   VideoCatalog videos, StudyAccess access, StudyApplication.Options options, EntityManager em, Clock clock, LiveUpdates live) {
         this.sessions = sessions;
         this.settings = settings;
         this.data = data;
         this.content = content;
         this.videos = videos;
+        this.access = access;
         this.options = options;
         this.em = em;
         this.clock = clock;
@@ -50,7 +50,7 @@ class SessionService {
         var setting = settings.findById(1).orElseThrow();
         var steps = content.read().steps();
         int total = (int) steps.stream().filter(step -> setting.explanationEnabled || step.condition() == null).count();
-        return new Welcome(view(steps.getFirst(), setting.explanationEnabled, null, null), !options.accessCode().isBlank(), total);
+        return new Welcome(view(steps.getFirst(), setting.explanationEnabled, null, null), total);
     }
 
     @Transactional
@@ -66,9 +66,6 @@ class SessionService {
             available(session);
             return new Started(token(session.id, request.startKey()), state(session));
         }
-        if (!options.accessCode().isBlank() && !MessageDigest.isEqual(bytes(options.accessCode()), bytes(Objects.toString(request.accessCode(), "")))) {
-            throw new StudyError(HttpStatus.FORBIDDEN, "Der Zugangscode ist ungültig.");
-        }
         var config = content.read();
         var inventory = videos.scan(config, setting.realMode);
         if (setting.realMode && !inventory.ready()) {
@@ -82,31 +79,41 @@ class SessionService {
         session.credentialHash = VideoCatalog.hash(token);
         session.sessionNumber = data.nextSessionNumber();
         session.identifier = "uninitialized#" + session.sessionNumber;
+        session.tokenRequired = true;
         session.status = Status.UNINITIALIZED;
         session.realMode = setting.realMode;
         session.explanationEnabled = setting.explanationEnabled;
         session.configurationId = data.preserve(new Snapshot(config.workflow().version(), config.questionnaire().version(),
                 config.manifest().version(), config.steps(), inventory.assets(), config.illustrations()));
-        var steps = config.steps().stream().filter(step -> setting.explanationEnabled || step.condition() == null).toList();
-        session.stepIndex = request.jumpTo() == null ? 1 : jumpIndex(request.jumpTo(), steps.size());
-        session.canReviewPrevious = session.stepIndex > 1;
-        if (steps.get(session.stepIndex).type() == Type.COMPLETION) {
-            session.status = Status.COMPLETED;
-            session.completedAt = now;
-        }
+        session.stepIndex = 1;
         session.createdAt = now;
         session.lastActivity = now;
-        session.expiresAt = now.plus(Duration.ofMinutes(options.sessionMinutes()));
+        session.expiresAt = now.plus(StudyAccess.WINDOW);
         em.persist(session);
         em.flush();
         var state = state(session);
         data.audit("SESSION_CONFIGURATION", Map.of("sessionNumber", session.sessionNumber, "configuration", session.configurationId,
                 "explanationEnabled", session.explanationEnabled, "realMode", session.realMode));
         log(session, state.step().id(), "SESSION_CREATED", now);
-        if (request.jumpTo() != null) log(session, state.step().id(), "CONSOLE_JUMP", now);
         log(session, state.step().id(), "STEP_ENTERED", now);
         live.changed();
         return new Started(token, state);
+    }
+
+    @Transactional
+    State claim(String token, AccessCode request) {
+        var session = session(token, true);
+        available(session);
+        if (request.revision() < session.revision) return state(session);
+        Step step = currentStep(session);
+        if (request.revision() != session.revision || step.type() != Type.ACCESS_CODE) throw StudyError.conflict();
+        var invitation = access.claim(request.code());
+        session.pendingParticipantId = invitation.participantId();
+        session.expiresAt = invitation.expiresAt();
+        session.stepIndex++;
+        Instant now = clock.instant();
+        log(session, step.id(), "ACCESS_ACCEPTED", now);
+        return enter(session, now);
     }
 
     @Transactional(readOnly = true)
@@ -123,16 +130,24 @@ class SessionService {
         if (request.revision() < session.revision) return state(session);
         Step current = currentStep(session);
         requireCurrent(session, current, request);
+        if (current.type() == Type.ACCESS_CODE) throw accessRequired();
         boolean reviewing = session.returnDraft != null;
         if (session.status == Status.COMPLETED && !reviewing) return state(session);
-        var answers = Answers.validate(current, request.answers(), true);
+        var answers = validate(current, request.answers(), true);
+        if (session.status == Status.UNINITIALIZED) {
+            if (session.pendingParticipantId == null) throw accessRequired();
+            // Use the same lock as issuance so an expiring invitation cannot be reissued during activation.
+            settings.lock();
+            available(session);
+        }
         var now = clock.instant();
-        if (current.type() == Type.PARTICIPANT_IDENTIFICATION) {
-            session.firstName = answers.remove("first-name").asText();
-            session.lastName = answers.remove("last-name").asText();
-            session.identifier = Answers.identifier(session.firstName, session.lastName, session.sessionNumber);
-            if (session.status != Status.COMPLETED) session.status = Status.IN_PROGRESS;
-            log(session, current.id(), "IDENTIFICATION_SUBMITTED", now);
+        if (session.status == Status.UNINITIALIZED) {
+            if (!now.isBefore(session.expiresAt)) throw expired();
+            session.identifier = session.pendingParticipantId;
+            session.pendingParticipantId = null;
+            session.expiresAt = now.plus(StudyAccess.WINDOW);
+            session.status = Status.IN_PROGRESS;
+            log(session, current.id(), "SESSION_ACTIVATED", now);
         }
         data.commit(session, current.id(), answers, now);
         if (!answers.isEmpty()) log(session, current.id(), "ANSWER_SUBMITTED", now);
@@ -161,7 +176,7 @@ class SessionService {
         if (!canBack(session)) throw StudyError.conflict();
         var now = clock.instant();
         session.returnDraft = request.draftSequence() < session.draftSequence
-                ? session.draft : Answers.validate(current, request.answers(), false);
+                ? session.draft : validate(current, request.answers(), false);
         session.canReviewPrevious = false;
         session.stepIndex--;
         session.draft = savedInputs(session, currentStep(session));
@@ -174,18 +189,22 @@ class SessionService {
     State jump(String token, Jump request) {
         var session = session(token, true);
         available(session);
+        if (session.status == Status.UNINITIALIZED) throw accessRequired();
         if (request.revision() < session.revision) return state(session);
         if (request.revision() != session.revision) throw StudyError.conflict();
         var steps = data.snapshot(session.configurationId).forCondition(session.explanationEnabled);
-        int target = jumpIndex(request.position(), steps.size());
+        int first = session.tokenRequired ? 3 : 2;
+        if (request.position() < first || request.position() > steps.size()) {
+            throw StudyError.invalid("Bitte wählen Sie einen Schritt von " + first + " bis " + steps.size() + ".");
+        }
+        int target = request.position() - 1;
         var now = clock.instant();
         session.stepIndex = target;
         session.returnDraft = null;
         session.canReviewPrevious = target > 1;
         var step = steps.get(target);
         session.draft = savedInputs(session, step);
-        session.status = step.type() == Type.COMPLETION ? Status.COMPLETED
-                : session.firstName == null ? Status.UNINITIALIZED : Status.IN_PROGRESS;
+        session.status = step.type() == Type.COMPLETION ? Status.COMPLETED : Status.IN_PROGRESS;
         session.completedAt = session.status == Status.COMPLETED ? now : null;
         var state = enter(session, now);
         log(session, step.id(), "CONSOLE_JUMP", now);
@@ -217,21 +236,11 @@ class SessionService {
     }
 
     private Map<String, JsonNode> savedInputs(StudySession session, Step step) {
-        var answers = data.savedForStep(session.id, step.id());
-        if (step.type() == Type.PARTICIPANT_IDENTIFICATION && session.firstName != null) {
-            answers.put("first-name", TextNode.valueOf(session.firstName));
-            answers.put("last-name", TextNode.valueOf(session.lastName));
-        }
-        return answers;
-    }
-
-    private static int jumpIndex(int position, int total) {
-        if (position < 2 || position > total) throw StudyError.invalid("Bitte wählen Sie einen Schritt von 1 bis " + total + ".");
-        return position - 1;
+        return step.type() == Type.PARTICIPANT_IDENTIFICATION ? Map.of() : data.savedForStep(session.id, step.id());
     }
 
     private boolean canBack(StudySession session) {
-        return session.stepIndex > 1 && session.canReviewPrevious && session.returnDraft == null
+        return session.stepIndex > (session.tokenRequired ? 2 : 1) && session.canReviewPrevious && session.returnDraft == null
                 && clock.instant().isBefore(session.expiresAt);
     }
 
@@ -242,7 +251,7 @@ class SessionService {
         var step = currentStep(session);
         requireCurrent(session, step, request);
         if ((session.status == Status.COMPLETED && session.returnDraft == null) || request.draftSequence() <= session.draftSequence) return;
-        var next = Answers.validate(step, request.answers(), false);
+        var next = validate(step, request.answers(), false);
         session.draftSequence = request.draftSequence();
         if (next.equals(session.draft)) return;
         var now = clock.instant();
@@ -328,11 +337,16 @@ class SessionService {
         var step = steps.get(session.stepIndex);
         Asset asset = step.videoId() == null ? null : snapshot.assets().get(step.videoId());
         return new State(status(session), session.revision, session.draftSequence, session.stepIndex + 1, steps.size(),
-                session.expiresAt, view(step, session.explanationEnabled, session, asset), session.draft,
+                session.expiresAt, view(step, session.explanationEnabled, session, asset),
+                step.type() == Type.PARTICIPANT_IDENTIFICATION ? Map.of() : session.draft,
                 canBack(session));
     }
 
     private View view(Step step, boolean explanation, StudySession session, Asset asset) {
+        if (step.type() == Type.PARTICIPANT_IDENTIFICATION) {
+            // Older sessions keep their saved step indices without showing the retired name fields.
+            return new View(step.id(), Type.INFORMATION, "Teilnahme", List.of(), List.of(), null, null, null);
+        }
         Player player = asset == null ? null : new Player("/api/study/media/" + opaque(session, asset), options.mediaMode(),
                 step.playback().autoplay(), step.playback().seek());
         Picture picture = step.image() == null ? null : new Picture("/api/study/image/" + step.image(), step.imageAlt());
@@ -351,12 +365,22 @@ class SessionService {
     }
 
     private void available(StudySession session) {
-        if (status(session) == Status.EXPIRED) {
-            throw new StudyError(HttpStatus.GONE, "Ihre Sitzung ist abgelaufen. Bitte wenden Sie sich an die Studienleitung.");
-        }
         if (session.status == Status.ABANDONED) {
             throw new StudyError(HttpStatus.GONE, "Ihre Sitzung wurde beendet. Bitte wenden Sie sich an die Studienleitung.");
         }
+        if (status(session) == Status.EXPIRED || (session.tokenRequired && !clock.instant().isBefore(session.expiresAt))) throw expired();
+    }
+
+    private static StudyError expired() {
+        return new StudyError(HttpStatus.GONE, "Ihr Zugang ist abgelaufen. Bitte wenden Sie sich an die Studienleitung.");
+    }
+
+    private static StudyError accessRequired() {
+        return new StudyError(HttpStatus.FORBIDDEN, "Bitte bestätigen Sie zuerst Ihren Teilnahme-Code und klicken Sie auf der nächsten Seite auf Weiter.");
+    }
+
+    private static Map<String, JsonNode> validate(Step step, Map<String, JsonNode> answers, boolean commit) {
+        return Answers.validate(step.type() == Type.PARTICIPANT_IDENTIFICATION ? step.withQuestions(List.of()) : step, answers, commit);
     }
 
     private static void requireCurrent(StudySession session, Step step, Change request) {

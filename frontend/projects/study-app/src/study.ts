@@ -53,12 +53,13 @@ interface State {
   draft: Record<string, Value>;
   canBack: boolean;
 }
-interface Welcome { step: View; accessCodeRequired: boolean; total: number }
+interface Welcome { step: View; total: number }
 interface EventRecord { id: string; stepId: string; revision: number; type: string; clientAt: string }
 
 const base = '/api/study';
 const pendingKey = 'uhh-study-start';
 const expiryKey = 'uhh-study-expiry';
+const videoStallTimeoutMs = 120_000;
 
 export function validateValue(question: Question): ValidatorFn {
   return control => {
@@ -114,6 +115,7 @@ export class StudyPage implements OnInit, AfterViewInit {
   readonly muted = signal(true);
   readonly pictureReady = signal(true);
   readonly code = new FormControl('', { nonNullable: true });
+  readonly codeSlots = [0, 1, 2, 3, 4, 5];
   readonly command = new FormControl('', { nonNullable: true });
   readonly commandError = signal('');
   readonly form = new FormRecord<FormControl<Value>>({});
@@ -133,7 +135,7 @@ export class StudyPage implements OnInit, AfterViewInit {
     });
     this.heartbeat = setInterval(() => {
       const state = this.state();
-      if (state && !this.ended() && state.status !== 'COMPLETED') {
+      if (state && !this.ended()) {
         void api(base + '/session/heartbeat', 'POST').catch(error => {
           if (state === this.state()) this.handleEnd(error);
         });
@@ -177,11 +179,7 @@ export class StudyPage implements OnInit, AfterViewInit {
             return;
           }
           if (this.requestKey) {
-            try {
-              state = await api<State>(base + '/sessions', 'POST', { startKey: this.requestKey, accessCode: '' });
-            } catch (resumeError) {
-              if (!(resumeError instanceof ApiError) || resumeError.status !== 403) throw resumeError;
-            }
+            state = await api<State>(base + '/sessions', 'POST', { startKey: this.requestKey });
           }
         } else throw error;
       }
@@ -201,6 +199,9 @@ export class StudyPage implements OnInit, AfterViewInit {
 
   async next() {
     if (this.pending() || !this.ready() || this.ended()) return;
+    const current = this.state();
+    const enteringCode = current?.step.type === 'ACCESS_CODE';
+    if (enteringCode && !/^[0-9]{6}$/.test(this.code.value)) return;
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       this.error.set('Bitte prüfen Sie die markierten Pflichtfelder.');
@@ -209,24 +210,42 @@ export class StudyPage implements OnInit, AfterViewInit {
       )?.focus();
       return;
     }
-    if (!this.state() && this.welcome()?.accessCodeRequired && !this.code.value.trim()) {
-      this.error.set('Bitte geben Sie den Zugangscode ein.');
-      return;
-    }
     this.error.set('');
     this.pending.set(true);
     try {
-      if (this.state()) {
-        const state = await api<State>(base + '/session/advance', 'POST', this.change());
-        this.accept(state);
+      if (enteringCode) {
+        this.accept(await api<State>(base + '/session/access', 'POST', { revision: current.revision, code: this.code.value }));
+      } else if (current) {
+        this.accept(await api<State>(base + '/session/advance', 'POST', this.change()));
       } else {
         this.accept(await this.start());
       }
     } catch (error) {
       this.handleEnd(error);
-      if (!this.ended()) this.error.set(message(error));
+      if (!this.ended()) this.error.set(enteringCode && error instanceof ApiError && error.status === 429
+        ? 'Zu viele Versuche. Bitte warten Sie kurz und versuchen Sie es erneut.' : message(error));
       if (error instanceof ApiError && error.status === 409) this.needsRefresh.set(true);
     } finally { this.pending.set(false); }
+  }
+
+  captureCode(input: HTMLInputElement) {
+    const raw = input.value;
+    const digits = raw.replace(/[^0-9]/g, '').slice(0, 6);
+    if (raw !== digits) {
+      const caret = raw.slice(0, input.selectionStart ?? raw.length).replace(/[^0-9]/g, '').length;
+      input.value = digits;
+      input.setSelectionRange(caret, caret);
+    }
+    this.code.setValue(digits);
+    this.error.set('');
+  }
+
+  async restart() {
+    if (this.pending() || !this.online()) return;
+    this.pending.set(true);
+    try { this.returnToWelcome(await api<Welcome>(base + '/session/reset', 'POST')); }
+    catch (error) { this.error.set(message(error)); }
+    finally { this.pending.set(false); }
   }
 
   async back() {
@@ -269,25 +288,24 @@ export class StudyPage implements OnInit, AfterViewInit {
       if (command === 'reset' || position === 1) {
         this.returnToWelcome(await api<Welcome>(base + '/session/reset', 'POST'));
       } else {
-        const next = state
-          ? await api<State>(base + '/session/jump', 'POST', { revision: state.revision, position })
-          : await this.start(position);
-        this.accept(next);
+        if (!state) {
+          this.commandError.set('Bitte aktivieren Sie zuerst die Sitzung.');
+          return;
+        }
+        this.accept(await api<State>(base + '/session/jump', 'POST', { revision: state.revision, position }));
       }
       this.closeConsole();
     } catch (error) {
-      if (!state && error instanceof ApiError && error.status >= 400 && error.status < 500) {
-        this.requestKey = null;
-        writeStorage(pendingKey, null);
-      }
+      this.handleEnd(error);
+      if (this.ended()) this.closeConsole();
       this.commandError.set(message(error));
     } finally { this.pending.set(false); }
   }
 
-  private start(jumpTo?: number) {
-    this.requestKey ??= startKey();
+  private start() {
+    this.requestKey ??= readStorage(pendingKey) ?? startKey();
     writeStorage(pendingKey, this.requestKey);
-    return api<State>(base + '/sessions', 'POST', { startKey: this.requestKey, accessCode: this.code.value, jumpTo });
+    return api<State>(base + '/sessions', 'POST', { startKey: this.requestKey });
   }
 
   private returnToWelcome(welcome: Welcome) {
@@ -317,6 +335,7 @@ export class StudyPage implements OnInit, AfterViewInit {
     this.needsRefresh.set(false);
     this.release();
     this.state.set(state);
+    if (state.step.type !== 'ACCESS_CODE') this.code.reset();
     writeStorage(expiryKey, state.expiresAt);
     writeStorage(pendingKey, null);
     this.requestKey = null;
@@ -362,7 +381,7 @@ export class StudyPage implements OnInit, AfterViewInit {
     this.percent.set(null);
     const controller = new AbortController();
     this.media = controller;
-    this.mediaTimer = setTimeout(() => this.videoError(), 50_000);
+    this.waitForVideoProgress();
     this.event('VIDEO_LOADING');
     try {
       if (video.mode === 'stream') {
@@ -370,6 +389,11 @@ export class StudyPage implements OnInit, AfterViewInit {
         return;
       }
       const result = await fetch(video.url, { signal: controller.signal, credentials: 'same-origin', cache: 'no-store' });
+      if (result.status === 410) {
+        const payload = await result.json().catch(() => ({}));
+        if (!controller.signal.aborted) this.handleEnd(new ApiError(410, payload.message || 'Ihr Zugang ist abgelaufen.'));
+        return;
+      }
       if (!result.ok || !result.body) throw new Error('Video unavailable');
       const length = Number(result.headers.get('Content-Length'));
       const parts: Uint8Array<ArrayBuffer>[] = [];
@@ -377,9 +401,12 @@ export class StudyPage implements OnInit, AfterViewInit {
       let received = 0;
       for (;;) {
         const chunk = await reader.read();
+        if (controller.signal.aborted) return;
         if (chunk.done) break;
+        if (!chunk.value.byteLength) continue;
         parts.push(new Uint8Array(chunk.value));
         received += chunk.value.byteLength;
+        this.waitForVideoProgress();
         if (length > 0) this.percent.set(Math.min(100, Math.round(received * 100 / length)));
       }
       if (controller.signal.aborted) return;
@@ -387,6 +414,17 @@ export class StudyPage implements OnInit, AfterViewInit {
       this.source.set(this.objectUrl);
     } catch {
       if (!controller.signal.aborted) this.videoError();
+    }
+  }
+
+  private waitForVideoProgress() {
+    clearTimeout(this.mediaTimer);
+    this.mediaTimer = setTimeout(() => this.videoError(), videoStallTimeoutMs);
+  }
+
+  videoProgress() {
+    if (this.buffering() && this.view()?.video?.mode === 'stream' && !this.media?.signal.aborted) {
+      this.waitForVideoProgress();
     }
   }
 
@@ -476,8 +514,10 @@ export class StudyPage implements OnInit, AfterViewInit {
   private handleEnd(error: unknown) {
     if (error instanceof ApiError && error.status === 410) {
       this.release();
+      this.code.reset();
       this.ended.set(true);
       this.error.set(error.message);
+      this.focus();
     }
   }
 

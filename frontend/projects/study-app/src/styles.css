@@ -76,7 +76,18 @@ study-page {
 .welcome-intro { padding: clamp(1.35rem, 4.5vw, 3.15rem); }
 .welcome h1 { font-size: clamp(2.35rem, 4.65vw, 3.25rem); text-wrap: balance; margin-bottom: .75em; }
 .intro-label { color: var(--teal-dark); font-weight: 650; margin-bottom: 1.25rem; }
-.welcome input { margin-top: .4rem; margin-bottom: .85rem; max-width: 22rem; display: block; }
+.access-body { display: grid; align-content: center; justify-items: center; text-align: center; }
+.access-body p { max-width: 32rem; color: var(--muted); }
+.code-field { position: relative; display: block; width: min(100%, 23rem); margin-block: .6rem 1rem; }
+.code-slots { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: clamp(.3rem, 1.5vw, .65rem); }
+.code-slots span {
+  display: grid; place-items: center; min-height: 3rem; aspect-ratio: 1 / 1.12;
+  border: 1px solid var(--line); border-radius: .55rem; background: var(--paper);
+  font-size: clamp(1.25rem, 5vw, 2rem); font-variant-numeric: tabular-nums; color: var(--teal-dark);
+}
+.code-field:focus-within .code-slots { outline: 2px solid var(--teal); outline-offset: .3rem; border-radius: .55rem; }
+.code-field:focus-within .next-digit { border-color: var(--teal); background: var(--teal-light); }
+.code-field input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: text; }
 .study-progress { flex: none; display: grid; grid-template-columns: 1fr auto; gap: .45rem; color: var(--muted); font-size: .91rem; margin-bottom: .85rem; }
 .study-progress progress { grid-column: 1 / -1; }
 .step-fields { border: 0; padding: 0; margin: 0; min-inline-size: 0; }

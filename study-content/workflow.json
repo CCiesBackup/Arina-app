@@ -1,5 +1,5 @@
 {
-  "version": "1.2.2",
+  "version": "1.3.0",
   "steps": [
     {
       "id": "welcome",
@@ -9,6 +9,12 @@
       "content": [
         "Eine empirische Studie"
       ]
+    },
+    {
+      "id": "access",
+      "type": "ACCESS_CODE",
+      "title": "Teilnahme-Code eingeben",
+      "content": ["Geben Sie den sechsstelligen Code ein, den Sie von der Studienleitung erhalten haben."]
     },
     {
       "id": "consent",
@@ -97,11 +103,6 @@
           }
         ]
       }
-    },
-    {
-      "id": "identify",
-      "type": "PARTICIPANT_IDENTIFICATION",
-      "title": "Angaben zu Ihrer Person"
     },
     {
       "id": "demographics",

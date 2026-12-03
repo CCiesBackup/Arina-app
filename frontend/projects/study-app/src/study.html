@@ -30,8 +30,9 @@
     </section>
   } @else if (ended()) {
     <section class="study-card">
-      <h1 #heading tabindex="-1">Sitzung beendet</h1>
+      <h1 #heading tabindex="-1">Zugang beendet</h1>
       <p role="alert">{{ error() }}</p>
+      <button type="button" class="secondary" [disabled]="pending() || !online()" (click)="restart()">Neuen Code eingeben</button>
     </section>
   } @else if (view(); as step) {
     @if (state(); as session) {
@@ -47,13 +48,39 @@
         <div class="welcome-intro">
           <p class="intro-label">{{ step.content[0] }}</p>
           <h1 #heading tabindex="-1">{{ step.title }}</h1>
-          @if (welcome()?.accessCodeRequired) {
-            <label for="access-code">Zugangscode</label>
-            <input id="access-code" [formControl]="code" autocomplete="off" type="password" maxlength="160" (keydown.enter)="next()">
-          }
           @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
           <button type="button" [disabled]="pending() || !online()" (click)="next()">{{ pending() ? 'Wird geladen …' : 'Weiter' }}</button>
         </div>
+      } @else if (step.type === 'ACCESS_CODE') {
+        <form class="step-form" (submit)="$event.preventDefault(); next()">
+          <div class="step-body access-body" #stepBody>
+            <h1 #heading tabindex="-1">{{ step.title }}</h1>
+            <p id="code-help">{{ step.content[0] }}</p>
+            <div class="code-field">
+              <label for="participation-code" class="visually-hidden">Teilnahme-Code</label>
+              <span class="code-slots" aria-hidden="true">
+                @for (slot of codeSlots; track slot) {
+                  <span [class.next-digit]="code.value.length === slot">{{ code.value[slot] }}</span>
+                }
+              </span>
+              <input #accessInput id="participation-code" type="text" inputmode="numeric" autocomplete="one-time-code" spellcheck="false"
+                [value]="code.value" [readOnly]="pending()" aria-describedby="code-help"
+                [attr.aria-invalid]="error() ? true : null" (input)="captureCode(accessInput)" (focus)="accessInput.select()">
+            </div>
+          </div>
+          <div class="step-footer">
+            @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+            <div class="actions">
+              @if (needsRefresh()) {
+                <button type="button" class="secondary" (click)="restore()">Aktuellen Stand laden</button>
+              } @else {
+                <button type="submit" [disabled]="pending() || !online() || code.value.length !== 6">
+                  {{ pending() ? 'Wird geprüft …' : 'Weiter' }}
+                </button>
+              }
+            </div>
+          </div>
+        </form>
       } @else {
         <ng-template #mediaStatus>
           <div class="loading-indicator" role="status">
@@ -96,7 +123,7 @@
                     [controls]="video.seek" playsinline preload="auto" controlslist="nodownload noremoteplayback"
                     disablepictureinpicture disableremoteplayback aria-label="Video zur Gebärde"
                     [class.player-hidden]="!ready()" [attr.aria-hidden]="ready() ? null : 'true'"
-                    (canplay)="videoReady()" (error)="videoError()" (play)="playback('VIDEO_PLAYING')"
+                    (progress)="videoProgress()" (canplay)="videoReady()" (error)="videoError()" (play)="playback('VIDEO_PLAYING')"
                     (pause)="playback('VIDEO_PAUSED')" (ended)="playback('VIDEO_ENDED')"></video>
                 }
                 @if (!ready()) { <ng-container [ngTemplateOutlet]="mediaStatus" /> }
@@ -195,8 +222,7 @@
                           </select>
                         }
                         @case ('NUMBER') { <input type="number" step="1" [id]="question.id" [formControlName]="question.id" [min]="question.min ?? ''" [max]="question.max ?? ''" [required]="question.required"> }
-                        @default { <input type="text" [id]="question.id" [formControlName]="question.id" [maxLength]="question.maxLength ?? 2000" [required]="question.required"
-                          [attr.autocomplete]="question.id === 'first-name' ? 'given-name' : question.id === 'last-name' ? 'family-name' : 'off'"> }
+                        @default { <input type="text" [id]="question.id" [formControlName]="question.id" [maxLength]="question.maxLength ?? 2000" [required]="question.required" autocomplete="off"> }
                       }
                     }
                     @if (form.controls[question.id].touched && form.controls[question.id].invalid) {

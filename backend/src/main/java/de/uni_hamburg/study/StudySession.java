@@ -17,8 +17,8 @@ class StudySession {
     String startHash;
     String credentialHash;
     String identifier;
-    String firstName;
-    String lastName;
+    boolean tokenRequired;
+    String pendingParticipantId;
     @Enumerated(EnumType.STRING) Protocol.Status status;
     boolean explanationEnabled;
     boolean realMode;

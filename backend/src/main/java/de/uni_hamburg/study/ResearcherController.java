@@ -12,12 +12,20 @@ class ResearcherController {
     private final ResearchData research;
     private final Reports reports;
     private final LiveUpdates live;
+    private final StudyAccess access;
     record Confirmation(String confirmation) {}
+    record InvitationRequest(String participantId) {}
 
-    ResearcherController(ResearchData research, Reports reports, LiveUpdates live) {
+    ResearcherController(ResearchData research, Reports reports, LiveUpdates live, StudyAccess access) {
         this.research = research;
         this.reports = reports;
         this.live = live;
+        this.access = access;
+    }
+
+    @PostMapping("/invitations")
+    ResponseEntity<StudyAccess.Invitation> issue(@RequestBody InvitationRequest request) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(access.issue(request.participantId()));
     }
 
     @GetMapping("/sessions")
@@ -59,36 +67,39 @@ class ResearcherController {
     SseEmitter live() { return live.connect(); }
 
     @GetMapping("/sessions/{id}/report.pdf")
-    ResponseEntity<byte[]> pdf(@PathVariable UUID id, @RequestParam(defaultValue = "false") boolean anonymous) {
-        var detail = research.detail(id);
-        return download(reports.pdf(detail, anonymous), reports.filename(detail, anonymous) + "_Studienbericht.pdf", MediaType.APPLICATION_PDF);
+    ResponseEntity<byte[]> pdf(@PathVariable UUID id) {
+        var detail = reportDetail(id);
+        return download(reports.pdf(detail), reports.filename(detail) + "_Studienbericht.pdf", MediaType.APPLICATION_PDF);
     }
 
     @GetMapping("/sessions/{id}/answers.csv")
-    ResponseEntity<byte[]> csv(@PathVariable UUID id, @RequestParam(defaultValue = "false") boolean anonymous,
-                               @RequestParam(defaultValue = "false") boolean excel) {
-        var detail = research.detail(id);
-        return csv(reports.answers(List.of(detail), anonymous, excel), reports.filename(detail, anonymous) + "_Antworten.csv");
+    ResponseEntity<byte[]> csv(@PathVariable UUID id, @RequestParam(defaultValue = "false") boolean excel) {
+        var detail = reportDetail(id);
+        return csv(reports.answers(List.of(detail), excel), reports.filename(detail) + "_Antworten.csv");
     }
 
     @GetMapping("/sessions/{id}/participants.csv")
-    ResponseEntity<byte[]> participantCsv(@PathVariable UUID id, @RequestParam(defaultValue = "false") boolean anonymous,
-                                          @RequestParam(defaultValue = "false") boolean excel) {
-        var detail = research.detail(id);
-        return csv(reports.participants(List.of(detail), anonymous, excel), reports.filename(detail, anonymous) + "_Fragebogen.csv");
+    ResponseEntity<byte[]> participantCsv(@PathVariable UUID id, @RequestParam(defaultValue = "false") boolean excel) {
+        var detail = reportDetail(id);
+        return csv(reports.participants(List.of(detail), excel), reports.filename(detail) + "_Fragebogen.csv");
     }
 
     @GetMapping("/exports/{dataset}.csv")
-    ResponseEntity<byte[]> combined(@PathVariable String dataset, @RequestParam(defaultValue = "true") boolean anonymous,
-                                    @RequestParam(defaultValue = "false") boolean excel) {
+    ResponseEntity<byte[]> combined(@PathVariable String dataset, @RequestParam(defaultValue = "false") boolean excel) {
         var details = research.details();
         byte[] output = switch (dataset) {
-            case "answers" -> reports.answers(details, anonymous, excel);
-            case "participants" -> reports.participants(details, anonymous, excel);
-            case "events" -> reports.events(details, anonymous, excel);
+            case "answers" -> reports.answers(details, excel);
+            case "participants" -> reports.participants(details, excel);
+            case "events" -> reports.events(details, excel);
             default -> throw StudyError.missing();
         };
         return csv(output, "studie_" + dataset + ".csv");
+    }
+
+    private ResearchData.Detail reportDetail(UUID id) {
+        var detail = research.detail(id);
+        if (detail.session().participantId() == null) throw StudyError.missing();
+        return detail;
     }
 
     private static ResponseEntity<byte[]> csv(byte[] content, String filename) {

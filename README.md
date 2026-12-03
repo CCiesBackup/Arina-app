@@ -13,7 +13,7 @@ Local research software for the sign interpretation study **Wahrnehmung und Inte
 
 3. Open the [participant app](http://127.0.0.1:18080) or the [control panel](http://127.0.0.1:18081). Sign in to the control panel with `Oktopus!`.
 
-Docker Compose builds the apps and creates the PostgreSQL volume on first startup. Use [the environment template](.env.example) for optional settings such as a participant access code. For a live study, review the [German researcher guide](docs/researcher-guide.de.md).
+Docker Compose builds the apps and creates the PostgreSQL volume on first startup. On the control panel overview, enter a participant ID under **Neue Studie starten** and copy the generated six-digit code for the participant. For additional settings and live study instructions, see the [environment template](.env.example) and the [German researcher guide](docs/researcher-guide.de.md).
 
 Use `docker compose down` to stop the apps and keep the database volume.
 

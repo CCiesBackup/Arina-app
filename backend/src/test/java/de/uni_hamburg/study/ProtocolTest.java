@@ -21,13 +21,12 @@ class ProtocolTest {
     }
 
     @Test
-    void normalizesIdentifierAndPreservesUnicodeInTheSubmittedName() {
-        var step = new Step("identify", Type.PARTICIPANT_IDENTIFICATION, "Name", null, null, null, null, null,
-                null, null, null, null, List.of(new Question("first", "Name", Field.TEXT, true, null, null, 100, null)), null);
-        var answer = Answers.validate(step, Map.of("first", TextNode.valueOf("  Élodie-Łucja ")), true);
-        assertThat(answer.get("first").asText()).isEqualTo("Élodie-Łucja");
-        assertThat(Answers.identifier("Élodie-Łucja", "von Müller", 3)).isEqualTo("Elodie-Łucja_von_Muller#3");
-        assertThatThrownBy(() -> Answers.validate(step, Map.of("first", TextNode.valueOf(" ")), true)).isInstanceOf(StudyError.class);
+    void preservesUnicodeAndLineBreaksInRequiredResponses() {
+        var step = new Step("study-1", Type.STUDY_QUESTION, "Gebärde 1", null, null, null, null, null,
+                null, null, null, null, List.of(new Question("answer", "Antwort", Field.MULTILINE, true, null, null, 100, null)), null);
+        var answer = Answers.validate(step, Map.of("answer", TextNode.valueOf("Grüße\nÜberraschung")), true);
+        assertThat(answer.get("answer").asText()).isEqualTo("Grüße\nÜberraschung");
+        assertThatThrownBy(() -> Answers.validate(step, Map.of("answer", TextNode.valueOf(" ")), true)).isInstanceOf(StudyError.class);
     }
 
     @Test

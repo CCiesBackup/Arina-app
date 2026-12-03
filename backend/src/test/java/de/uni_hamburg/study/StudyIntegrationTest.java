@@ -11,6 +11,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.Cookie;
 import java.nio.file.*;
+import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.*;
@@ -24,6 +26,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.*;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.*;
 
@@ -35,7 +38,9 @@ class StudyIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate db;
+    @Autowired StudyData data;
     @MockitoSpyBean VideoCatalog videos;
+    @MockitoSpyBean Clock clock;
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry props) {
@@ -49,6 +54,7 @@ class StudyIntegrationTest {
     @BeforeEach
     void reset() {
         db.update("delete from study_sessions");
+        db.update("delete from study_invitations");
         db.update("update study_settings set explanation_enabled=true, real_mode=false");
     }
 
@@ -62,7 +68,8 @@ class StudyIntegrationTest {
             var a = first.get().getResponse().getCookie("STUDY_SESSION");
             assertThat(second.get().getResponse().getCookie("STUDY_SESSION").getValue()).isEqualTo(a.getValue());
             assertThat(db.queryForObject("select count(*) from study_sessions", Integer.class)).isEqualTo(1);
-            var view = current(a);
+            var view = claim(a, issue(login(), "Concurrent_1"));
+            assertThat(view.path("status").asText()).isEqualTo("UNINITIALIZED");
             var transition1 = pool.submit(() -> advance(a, view, Map.of()));
             var transition2 = pool.submit(() -> advance(a, view, Map.of()));
             assertThat(transition1.get().path("step").path("id").asText()).isEqualTo("compensation");
@@ -79,27 +86,31 @@ class StudyIntegrationTest {
                 .contentType("application/json").content("{\"explanationEnabled\":false}")).andExpect(status().isOk());
         var b = start(key()).getResponse().getCookie("STUDY_SESSION");
         assertThat(current(a).path("total").asInt() - current(b).path("total").asInt()).isEqualTo(10);
-        JsonNode state = current(a);
-        for (int i = 0; i < 3; i++) state = advance(a, state, Map.of());
-        assertThat(state.path("step").path("id").asText()).isEqualTo("identify");
+        JsonNode state = activate(a, issue(admin, "Study-007"));
+        for (int i = 0; i < 2; i++) state = advance(a, state, Map.of());
+        assertThat(state.path("step").path("id").asText()).isEqualTo("demographics");
         mvc.perform(post("/api/study/session/advance").cookie(a).header("X-Study-Request", "1").contentType("application/json")
                 .content(change(state, Map.of(), 0))).andExpect(status().isBadRequest());
         for (int seq : new int[]{2, 1}) {
             mvc.perform(put("/api/study/session/draft-answers").cookie(a).header("X-Study-Request", "1").contentType("application/json")
-                    .content(change(state, Map.of("first-name", seq == 2 ? "Jörg" : "Old"), seq))).andExpect(status().isNoContent());
+                    .content(change(state, Map.of("field", seq == 2 ? "Sprachwissenschaft" : "Old"), seq))).andExpect(status().isNoContent());
         }
-        assertThat(current(a).path("draft").path("first-name").asText()).isEqualTo("Jörg");
-        state = advance(a, state, Map.of("first-name", "Jörg", "last-name", "Żak"));
-        String reportId = db.queryForObject("select id::text from study_sessions where first_name='Jörg'", String.class);
+        assertThat(current(a).path("draft").path("field").asText()).isEqualTo("Sprachwissenschaft");
+        state = advance(a, state, questionnaire());
+        String reportId = db.queryForObject("select id::text from study_sessions where identifier='Study-007'", String.class);
         byte[] pdf = mvc.perform(get("/api/admin/sessions/" + reportId + "/report.pdf").session(admin).header("X-Study-Proxy", "researcher"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
         try (var doc = org.apache.pdfbox.Loader.loadPDF(pdf)) {
             assertThat(doc.getNumberOfPages()).isGreaterThan(2);
-            assertThat(new org.apache.pdfbox.text.PDFTextStripper().getText(doc)).contains("Jörg", "Experimentelle Antworten");
+            assertThat(new org.apache.pdfbox.text.PDFTextStripper().getText(doc)).contains("Study-007", "Experimentelle Antworten");
         }
         mvc.perform(get("/api/admin/sessions/" + reportId + "/answers.csv").session(admin).header("X-Study-Proxy", "researcher"))
-                .andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.containsString("gesture_meaning")));
-        assertThat(state.path("step").path("id").asText()).isEqualTo("demographics");
+                .andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.startsWith(
+                        "\"participant_id\",\"gesture_number\",\"gesture_meaning\",\"participant_answer\"\r\n\"Study-007\",\"1\",")));
+        mvc.perform(get("/api/admin/exports/answers.csv?excel=true").session(admin).header("X-Study-Proxy", "researcher"))
+                .andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.startsWith(
+                        "\ufeff\"participant_id\";\"gesture_number\";\"gesture_meaning\";\"participant_answer\"\r\n\"Study-007\";\"1\";")));
+        assertThat(state.path("step").path("id").asText()).isEqualTo("explanation-5");
     }
 
     @Test
@@ -107,22 +118,9 @@ class StudyIntegrationTest {
         mvc.perform(get("/api/admin/sessions").header("X-Study-Proxy", "researcher")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/admin/sessions")).andExpect(status().isNotFound());
         var a = start(key()).getResponse().getCookie("STUDY_SESSION");
-        JsonNode state = current(a);
-        for (int i = 0; i < 3; i++) state = advance(a, state, Map.of());
-        state = advance(a, state, Map.of("first-name", "Élodie", "last-name", "von Test"));
-        state = advance(a, state, Map.ofEntries(
-                Map.entry("age", "31 - 45 Jahre"),
-                Map.entry("sex", "keine Angabe"),
-                Map.entry("highest-degree", "Bachelor"),
-                Map.entry("field", "Sprachwissenschaft"),
-                Map.entry("native-languages", "Deutsch"),
-                Map.entry("active-languages", "Englisch"),
-                Map.entry("birth-country", "Deutschland"),
-                Map.entry("childhood-countries", "Deutschland"),
-                Map.entry("parents-non-german", "Nein"),
-                Map.entry("sign-language", "Nein"),
-                Map.entry("deaf-people", "Nein"),
-                Map.entry("similar-studies", "Nein")));
+        JsonNode state = activate(a, issue(login(), "Media_1"));
+        for (int i = 0; i < 2; i++) state = advance(a, state, Map.of());
+        state = advance(a, state, questionnaire());
         while (!state.path("step").path("id").asText().equals("explanation-7")) state = advance(a, state, Map.of());
         String video = state.path("step").path("video").path("url").asText();
         assertThat(video).matches("/api/study/media/[a-f0-9-]{36}");
@@ -147,6 +145,22 @@ class StudyIntegrationTest {
         mvc.perform(get("/api/study/session").cookie(a)).andExpect(status().isGone());
     }
 
+    private static Map<String, String> questionnaire() {
+        return Map.ofEntries(
+                Map.entry("age", "31 - 45 Jahre"),
+                Map.entry("sex", "keine Angabe"),
+                Map.entry("highest-degree", "Bachelor"),
+                Map.entry("field", "Sprachwissenschaft"),
+                Map.entry("native-languages", "Deutsch"),
+                Map.entry("active-languages", "Englisch"),
+                Map.entry("birth-country", "Deutschland"),
+                Map.entry("childhood-countries", "Deutschland"),
+                Map.entry("parents-non-german", "Nein"),
+                Map.entry("sign-language", "Nein"),
+                Map.entry("deaf-people", "Nein"),
+                Map.entry("similar-studies", "Nein"));
+    }
+
     @Test
     void refusesRealModeBeforePreflightAndServesSseOnlyToResearcher() throws Exception {
         doReturn(new VideoCatalog.Inventory(95, 94, List.of("study-87"), List.of(), false, true, Map.of()))
@@ -165,7 +179,7 @@ class StudyIntegrationTest {
     @Test
     void reopensOnlyOneStepAndCommitsTheCorrectionWhileRestoringTheCurrentDraft() throws Exception {
         db.update("update study_settings set explanation_enabled=false");
-        Cookie cookie = startAt(19).getResponse().getCookie("STUDY_SESSION");
+        Cookie cookie = startAt(19);
         JsonNode previous = current(cookie);
         JsonNode frontier = advance(cookie, previous, Map.of("interpretation", "Erste Antwort"));
         assertThat(frontier.path("position").asInt()).isEqualTo(20);
@@ -194,7 +208,7 @@ class StudyIntegrationTest {
     @Test
     void studyConsoleJumpsAndResetsInBothModes() throws Exception {
         db.update("update study_settings set explanation_enabled=false");
-        Cookie cookie = startAt(20).getResponse().getCookie("STUDY_SESSION");
+        Cookie cookie = startAt(20);
         JsonNode state = current(cookie);
         JsonNode end = result(mvc.perform(post("/api/study/session/jump").cookie(cookie).header("X-Study-Request", "1")
                 .contentType("application/json").content(json.writeValueAsString(Map.of("position", 98, "revision", state.path("revision").asInt())))));
@@ -206,9 +220,10 @@ class StudyIntegrationTest {
         assertThat(db.queryForObject("select status from study_sessions", String.class)).isEqualTo("COMPLETED");
 
         Cookie live = start(key()).getResponse().getCookie("STUDY_SESSION");
-        db.update("update study_sessions set real_mode=true where status='UNINITIALIZED'");
+        JsonNode active = activate(live, issue(login(), "Live_20"));
+        db.update("update study_sessions set real_mode=true where identifier='Live_20'");
         var jumped = result(mvc.perform(post("/api/study/session/jump").cookie(live).header("X-Study-Request", "1")
-                .contentType("application/json").content(json.writeValueAsString(Map.of("position", 20, "revision", 0)))));
+                .contentType("application/json").content(json.writeValueAsString(Map.of("position", 20, "revision", active.path("revision").asInt())))));
         assertThat(jumped.path("position").asInt()).isEqualTo(20);
         mvc.perform(post("/api/study/session/reset").cookie(live).header("X-Study-Request", "1"))
                 .andExpect(status().isOk()).andExpect(cookie().maxAge("STUDY_SESSION", 0))
@@ -220,9 +235,134 @@ class StudyIntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.step.id").value("welcome"));
     }
 
-    private MvcResult startAt(int step) throws Exception {
-        return mvc.perform(post("/api/study/sessions").header("X-Study-Request", "1").contentType("application/json")
-                .content(json.writeValueAsString(Map.of("startKey", key(), "jumpTo", step)))).andExpect(status().isOk()).andReturn();
+    @Test
+    void enforcesSingleUseAndGivesAnIndependentThreeHourWindowAfterActivation() throws Exception {
+        Instant issuedAt = Instant.parse("2026-12-03T10:00:00Z");
+        doReturn(issuedAt).when(clock).instant();
+        var admin = login();
+        mvc.perform(invitation("P with spaces").session(admin)).andExpect(status().isBadRequest());
+        mvc.perform(invitation("bad/ID").session(admin)).andExpect(status().isBadRequest());
+        mvc.perform(invitation("Unauthorized")).andExpect(status().isUnauthorized());
+        var invited = result(mvc.perform(invitation("P_001").session(admin)));
+        String code = invited.path("code").asText();
+        assertThat(code).matches("[0-9]{6}");
+        Instant originalExpiry = issuedAt.plus(Duration.ofHours(3));
+        assertThat(invited.path("expiresAt").asText()).isEqualTo(originalExpiry.toString());
+        String replaced = issue(admin, "Replaceable_01");
+        assertThat(issue(admin, "Replaceable_01")).isNotEqualTo(replaced);
+        String expiresUnclaimed = issue(admin, "Unclaimed_1");
+        String expiresAfterClaim = issue(admin, "Pending_1");
+
+        var a = start(key()).getResponse().getCookie("STUDY_SESSION");
+        var b = start(key()).getResponse().getCookie("STUDY_SESSION");
+        assertThat(current(a).path("position").asInt()).isEqualTo(2);
+        mvc.perform(post("/api/study/session/jump").cookie(a).header("X-Study-Request", "1")
+                .contentType("application/json").content("{\"position\":6,\"revision\":0}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/study/session/advance").cookie(a).header("X-Study-Request", "1")
+                .contentType("application/json").content(change(current(a), Map.of(), 0))).andExpect(status().isForbidden());
+        mvc.perform(accessRequest(a, replaced, 0)).andExpect(status().isGone());
+        mvc.perform(accessRequest(a, "abc123", 0)).andExpect(status().isBadRequest());
+
+        Instant activatedAt = originalExpiry.minusSeconds(1);
+        doReturn(activatedAt).when(clock).instant();
+        var pendingSession = start(key()).getResponse().getCookie("STUDY_SESSION");
+        var pending = claim(pendingSession, expiresAfterClaim);
+        var consent = claim(a, code);
+        assertThat(consent.path("position").asInt()).isEqualTo(3);
+        assertThat(consent.path("status").asText()).isEqualTo("UNINITIALIZED");
+        assertThat(current(a)).isEqualTo(consent);
+        assertThat(result(mvc.perform(accessRequest(a, code, 0)))).isEqualTo(consent);
+        mvc.perform(accessRequest(b, code, 0)).andExpect(status().isForbidden());
+        mvc.perform(invitation("P_001").session(admin)).andExpect(status().isConflict());
+        mvc.perform(get("/api/admin/exports/answers.csv").session(admin).header("X-Study-Proxy", "researcher"))
+                .andExpect(status().isOk()).andExpect(content().string(
+                        "\"participant_id\",\"gesture_number\",\"gesture_meaning\",\"participant_answer\"\r\n"));
+        var active = advance(a, consent, Map.of());
+        Instant sessionExpiry = activatedAt.plus(Duration.ofHours(3));
+        assertThat(active.path("status").asText()).isEqualTo("IN_PROGRESS");
+        assertThat(active.path("expiresAt").asText()).isEqualTo(sessionExpiry.toString());
+        assertThat(advance(a, consent, Map.of())).isEqualTo(active);
+
+        doReturn(originalExpiry).when(clock).instant();
+        mvc.perform(accessRequest(b, expiresUnclaimed, 0)).andExpect(status().isGone());
+        mvc.perform(post("/api/study/session/advance").cookie(pendingSession).header("X-Study-Request", "1")
+                .contentType("application/json").content(change(pending, Map.of(), 0))).andExpect(status().isGone());
+        assertThat(current(a).path("expiresAt").asText()).isEqualTo(sessionExpiry.toString());
+
+        doReturn(sessionExpiry.minusSeconds(1)).when(clock).instant();
+        mvc.perform(post("/api/study/session/heartbeat").cookie(a).header("X-Study-Request", "1")).andExpect(status().isNoContent());
+        assertThat(current(a).path("expiresAt").asText()).isEqualTo(sessionExpiry.toString());
+        doReturn(sessionExpiry).when(clock).instant();
+        mvc.perform(get("/api/study/session").cookie(a)).andExpect(status().isGone());
+        assertThat(db.queryForObject("select count(*) from study_sessions where identifier='P_001'", Integer.class)).isEqualTo(1);
+    }
+
+    @Test
+    void aCodeCanOnlyBeClaimedByOneBrowserConcurrently() throws Exception {
+        var a = start(key()).getResponse().getCookie("STUDY_SESSION");
+        var b = start(key()).getResponse().getCookie("STUDY_SESSION");
+        String code = issue(login(), "Concurrent_Claim");
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var first = pool.submit(() -> mvc.perform(accessRequest(a, code, 0)).andReturn().getResponse().getStatus());
+            var second = pool.submit(() -> mvc.perform(accessRequest(b, code, 0)).andReturn().getResponse().getStatus());
+            assertThat(List.of(first.get(), second.get())).containsExactlyInAnyOrder(200, 403);
+        }
+    }
+
+    @Test
+    void olderSnapshotsCanResumeAndExportWithoutExposingNames() throws Exception {
+        Cookie cookie = start(key()).getResponse().getCookie("STUDY_SESSION");
+        var original = data.snapshot(db.queryForObject("select configuration_id from study_sessions", String.class));
+        var steps = new ArrayList<>(original.steps());
+        steps.set(1, new Protocol.Step("identify", Protocol.Type.PARTICIPANT_IDENTIFICATION, "Vor- und Nachname",
+                null, null, null, null, null, null, null, null, null,
+                List.of(new Protocol.Question("first-name", "Vorname", Protocol.Field.TEXT, true, null, null, 100, null)), null));
+        String oldConfiguration = data.preserve(new Protocol.Snapshot("1.2.2", original.questionnaireVersion(),
+                original.manifestVersion(), steps, original.assets(), original.illustrations()));
+        db.update("""
+                update study_sessions set token_required=false, identifier='Former_Name#1', status='IN_PROGRESS',
+                    draft='{"first-name":"Former"}'::jsonb, configuration_id=?
+                """, oldConfiguration);
+        var state = current(cookie);
+        assertThat(state.path("step").path("questions").isEmpty()).isTrue();
+        assertThat(state.path("draft").isEmpty()).isTrue();
+        assertThat(advance(cookie, state, Map.of()).path("step").path("id").asText()).isEqualTo("consent");
+        long sessionNumber = db.queryForObject("select session_number from study_sessions", Long.class);
+        mvc.perform(get("/api/admin/exports/answers.csv").session(login()).header("X-Study-Proxy", "researcher"))
+                .andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.allOf(
+                        org.hamcrest.Matchers.containsString("legacy-" + sessionNumber),
+                        org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("Former_Name")))));
+    }
+
+    private MockHttpServletRequestBuilder invitation(String participantId) throws Exception {
+        return post("/api/admin/invitations").header("X-Study-Proxy", "researcher").header("X-Study-Request", "1")
+                .contentType("application/json").content(json.writeValueAsString(Map.of("participantId", participantId)));
+    }
+
+    private String issue(MockHttpSession admin, String id) throws Exception {
+        return result(mvc.perform(invitation(id).session(admin))).path("code").asText();
+    }
+
+    private MockHttpServletRequestBuilder accessRequest(Cookie cookie, String code, int revision) throws Exception {
+        return post("/api/study/session/access").cookie(cookie).header("X-Study-Request", "1")
+                .contentType("application/json").content(json.writeValueAsString(Map.of("code", code, "revision", revision)));
+    }
+
+    private JsonNode claim(Cookie cookie, String code) throws Exception {
+        return result(mvc.perform(accessRequest(cookie, code, 0)));
+    }
+
+    private JsonNode activate(Cookie cookie, String code) throws Exception {
+        return advance(cookie, claim(cookie, code), Map.of());
+    }
+
+    private Cookie startAt(int step) throws Exception {
+        Cookie cookie = start(key()).getResponse().getCookie("STUDY_SESSION");
+        JsonNode active = activate(cookie, issue(login(), "Jump_" + step));
+        result(mvc.perform(post("/api/study/session/jump").cookie(cookie).header("X-Study-Request", "1")
+                .contentType("application/json").content(json.writeValueAsString(Map.of("position", step, "revision", active.path("revision").asInt())))));
+        return cookie;
     }
 
     private MvcResult start(String key) throws Exception {

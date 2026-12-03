@@ -3,8 +3,6 @@ package de.uni_hamburg.study;
 import static de.uni_hamburg.study.Protocol.*;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.TextNode;
-import java.text.Normalizer;
 import java.util.*;
 
 final class Answers {
@@ -46,24 +44,9 @@ final class Answers {
                 }
             };
             if (!valid) throw StudyError.invalid("Bitte prüfen Sie Ihre Eingaben.");
-            if (step.type() == Type.PARTICIPANT_IDENTIFICATION) {
-                String name = value.asText().strip();
-                if (commit && !name.matches("[\\p{L}\\p{M}][\\p{L}\\p{M} .’'\\p{Pd}]*")) {
-                    throw StudyError.invalid("Bitte geben Sie einen gültigen Vor- und Nachnamen ein.");
-                }
-                if (commit) value = TextNode.valueOf(name);
-            }
             normalized.put(question.id(), value);
         }
         return normalized;
     }
 
-    static String identifier(String first, String last, long number) {
-        return namePart(first) + "_" + namePart(last) + "#" + number;
-    }
-
-    private static String namePart(String name) {
-        return Normalizer.normalize(name, Normalizer.Form.NFKD).replaceAll("\\p{M}+", "")
-                .replaceAll("[^\\p{L}\\p{N}-]+", "_").replaceAll("^_+|_+$", "");
-    }
 }

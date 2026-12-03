@@ -10,10 +10,6 @@ import org.springframework.stereotype.Component;
 
 @Component
 class ContentCatalog {
-    private static final List<Question> IDENTITY = List.of(
-            new Question("first-name", "Vorname", Field.TEXT, true, null, null, 100, null),
-            new Question("last-name", "Nachname", Field.TEXT, true, null, null, 100, null));
-
     record Content(Workflow workflow, Questionnaire questionnaire, Manifest manifest,
                    List<Step> steps, Map<String, String> illustrations) {}
     private final ObjectMapper json;
@@ -50,7 +46,6 @@ class ContentCatalog {
                         "Ungültige Bedingung für einen Ablaufschritt.");
                 require(step.explanationOnlyParagraph() == null || (step.explanationOnlyParagraph() >= 0
                         && step.explanationOnlyParagraph() < step.content().size()), "Ungültiger Absatzindex.");
-                if (step.type() == Type.PARTICIPANT_IDENTIFICATION) step = step.withQuestions(IDENTITY);
                 if (step.type() == Type.QUESTIONNAIRE) {
                     require(Objects.equals(questionnaire.id(), step.questionnaireId()), "Der Fragebogen fehlt.");
                     step = step.withQuestions(questionnaire.questions());
@@ -84,8 +79,11 @@ class ContentCatalog {
             }
             require(steps.stream().filter(s -> s.type() == Type.WELCOME).count() == 1
                     && steps.stream().filter(s -> s.type() == Type.COMPLETION).count() == 1
-                    && steps.stream().filter(s -> s.type() == Type.PARTICIPANT_IDENTIFICATION).count() == 1,
-                    "Der Ablauf benötigt genau einen Start, eine Identifikation und einen Abschluss.");
+                    && steps.get(1).type() == Type.ACCESS_CODE && steps.get(2).type() == Type.INFORMATION
+                    && steps.stream().filter(s -> s.type() == Type.ACCESS_CODE).count() == 1
+                    && steps.stream().noneMatch(s -> s.type() == Type.PARTICIPANT_IDENTIFICATION)
+                    && steps.subList(0, 3).stream().allMatch(s -> s.condition() == null && s.questions().isEmpty()),
+                    "Der Ablauf benötigt einen Start, einen Teilnahme-Code, eine Informationsseite und einen Abschluss.");
             require(manifest.developmentFile() != null && manifest.developmentFile().matches("[a-zA-Z0-9-]+[.]mp4"),
                     "Ungültiger Dateiname für das Entwicklungsvideo.");
             require(manifest.overrides() != null && videoIds.containsAll(manifest.overrides().keySet()),

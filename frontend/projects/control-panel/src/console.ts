@@ -6,7 +6,7 @@ import { api, ApiError, message } from '../../shared/api';
 type Status = 'UNINITIALIZED' | 'IN_PROGRESS' | 'COMPLETED' | 'ABANDONED' | 'EXPIRED';
 type Condition = 'WITH_EXPLANATION' | 'WITHOUT_EXPLANATION';
 export interface Summary {
-  id: string; number: number; identifier: string; participantName: string | null; status: Status; condition: Condition;
+  id: string; number: number; participantId: string | null; status: Status; condition: Condition;
   realMode: boolean; workflowVersion: string; questionnaireVersion: string; stepId: string; stepTitle: string; section: string;
   gesture: number | null; position: number; total: number; progress: number; createdAt: string; lastActivity: string;
   completedAt: string | null; expiresAt: string; connected: boolean; answers: number; videoState: string | null;
@@ -16,6 +16,7 @@ interface StudyEvent { id: string; stepId: string; type: string; clientAt: strin
 interface Response { stepId: string; questionId: string; question: string; answer: string; submittedAt: string }
 interface Gesture { number: number; meaning: string | null; answer: string | null; submittedAt: string | null }
 interface Detail { session: Summary; questionnaire: Response[]; examples: Response[]; gestures: Gesture[]; events: StudyEvent[] }
+interface Invitation { participantId: string; code: string; expiresAt: string }
 interface Settings {
   explanationEnabled: boolean; realMode: boolean; workflowVersion: string; questionnaireVersion: string;
   backend: boolean; database: boolean; reportZone: string; latestBackup: string | null;
@@ -25,16 +26,17 @@ interface Readiness {
   ready: boolean; videos: { slot: string; size: number; available: boolean; placeholder: boolean }[];
 }
 export const statuses: Record<Status, string> = {
-  UNINITIALIZED: 'Ohne Namensangabe', IN_PROGRESS: 'Läuft', COMPLETED: 'Abgeschlossen',
+  UNINITIALIZED: 'Wartet auf Aktivierung', IN_PROGRESS: 'Läuft', COMPLETED: 'Abgeschlossen',
   ABANDONED: 'Abgebrochen', EXPIRED: 'Abgelaufen',
 };
 const sections: Record<string, string> = {
-  WELCOME: 'Start', INFORMATION: 'Information', PARTICIPANT_IDENTIFICATION: 'Namensangabe', QUESTIONNAIRE: 'Fragebogen',
+  WELCOME: 'Start', ACCESS_CODE: 'Teilnahme-Code', INFORMATION: 'Information', PARTICIPANT_IDENTIFICATION: 'Teilnahme', QUESTIONNAIRE: 'Fragebogen',
   EXPLANATION: 'Einführung', EXAMPLE_VIDEO: 'Übung', EXAMPLE_QUESTION: 'Übung',
   STUDY_VIDEO: 'Hauptteil', STUDY_QUESTION: 'Hauptteil', COMPLETION: 'Abschluss',
 };
 const eventLabels: Record<string, string> = {
-  SESSION_CREATED: 'Sitzung erstellt', IDENTIFICATION_SUBMITTED: 'Name gespeichert', STEP_ENTERED: 'Schritt begonnen',
+  SESSION_CREATED: 'Sitzung erstellt', ACCESS_ACCEPTED: 'Teilnahme-Code bestätigt', SESSION_ACTIVATED: 'Sitzung aktiviert',
+  IDENTIFICATION_SUBMITTED: 'Teilnahme bestätigt', STEP_ENTERED: 'Schritt begonnen',
   STEP_DISPLAYED: 'Schritt angezeigt', ANSWER_UPDATED: 'Zwischenstand gespeichert', ANSWER_SUBMITTED: 'Antwort gespeichert',
   STEP_COMPLETED: 'Schritt abgeschlossen', VIDEO_LOADING: 'Video wird geladen', VIDEO_LOADED: 'Video bereit',
   VIDEO_FAILED: 'Video konnte nicht geladen werden', VIDEO_PLAYING: 'Video läuft', VIDEO_PAUSED: 'Video pausiert',
@@ -50,18 +52,20 @@ function localDay(value: string) {
   const d = new Date(value);
   return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(x => String(x).padStart(2, '0')).join('-');
 }
+export function sessionLabel(session: Summary) { return session.participantId ?? `Sitzung ${session.number}`; }
+
 export function filterSessions(sessions: Summary[], query: string, status: string, condition: string, from: string, through: string,
                                sort: string) {
   const search = query.trim().toLocaleLowerCase('de');
   return sessions.filter(s => {
     const day = localDay(s.createdAt);
-    return (!search || (s.identifier + ' ' + (s.participantName ?? '')).toLocaleLowerCase('de').includes(search))
+    return (!search || sessionLabel(s).toLocaleLowerCase('de').includes(search))
       && (!status || status === s.status) && (!condition || condition === s.condition)
       && (!from || day >= from) && (!through || day <= through);
   }).sort((a, b) => {
     switch (sort) {
       case 'oldest': return a.number - b.number;
-      case 'name': return (a.participantName ?? a.identifier).localeCompare(b.participantName ?? b.identifier, 'de');
+      case 'participant': return sessionLabel(a).localeCompare(sessionLabel(b), 'de', {numeric: true});
       case 'progress': return b.progress - a.progress;
       case 'answers': return b.answers - a.answers;
       case 'completed': return (b.completedAt ?? '').localeCompare(a.completedAt ?? '');
@@ -96,6 +100,7 @@ export class ConsolePage implements OnInit {
   readonly statusKeys = Object.keys(statuses) as Status[];
   readonly sections = sections;
   readonly eventLabels = eventLabels;
+  readonly sessionLabel = sessionLabel;
   readonly sessionId = this.route.snapshot.paramMap.get('id');
   readonly settings = signal<Settings | null>(null);
   readonly readiness = signal<Readiness | null>(null);
@@ -111,7 +116,11 @@ export class ConsolePage implements OnInit {
     condition: new FormControl('', {nonNullable: true}), from: new FormControl('', {nonNullable: true}),
     through: new FormControl('', {nonNullable: true}), sort: new FormControl('start', {nonNullable: true}),
   });
-  readonly anonymous = new FormControl(true, {nonNullable: true});
+  readonly participantId = new FormControl('', {nonNullable: true, validators: [
+    Validators.required, Validators.pattern(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/),
+  ]});
+  readonly invitation = signal<Invitation | null>(null);
+  readonly invitationFeedback = signal('');
   readonly excel = new FormControl(false, {nonNullable: true});
   readonly login = new FormGroup({
     password: new FormControl('', {nonNullable: true, validators: [Validators.required]}),
@@ -159,7 +168,32 @@ export class ConsolePage implements OnInit {
       this.sessions.set([]);
       this.detail.set(null);
       this.settings.set(null);
+      this.invitation.set(null);
+      this.invitationFeedback.set('');
+      this.participantId.reset();
     } catch (error) { this.handle(error); }
+  }
+
+  async issueInvitation() {
+    if (this.busy() || this.participantId.invalid) return;
+    this.busy.set(true);
+    this.invitationFeedback.set('');
+    this.error.set('');
+    try {
+      this.invitation.set(await api<Invitation>('/api/admin/invitations', 'POST', {participantId: this.participantId.value}));
+    } catch (error) { this.handle(error); }
+    finally { this.busy.set(false); }
+  }
+
+  async copyInvitation(input: HTMLInputElement) {
+    try {
+      await navigator.clipboard.writeText(input.value);
+      this.invitationFeedback.set('Code wurde kopiert.');
+    } catch {
+      input.focus();
+      input.select();
+      this.invitationFeedback.set('Der Code ist markiert und kann manuell kopiert werden.');
+    }
   }
   private connect() {
     this.closeLive();
@@ -236,10 +270,10 @@ export class ConsolePage implements OnInit {
     } catch (error) { this.handle(error); }
     finally { this.busy.set(false); }
   }
-  async download(path: string, anonymous = this.anonymous.value) {
+  async download(path: string) {
     this.error.set('');
     try {
-      const response = await fetch('/api/admin/' + path + '?anonymous=' + anonymous + '&excel=' + this.excel.value,
+      const response = await fetch('/api/admin/' + path + '?excel=' + this.excel.value,
         {credentials: 'same-origin', cache: 'no-store'});
       if (!response.ok) {
         if (response.status === 401) throw new ApiError(401, 'Bitte melden Sie sich erneut an.');
@@ -271,6 +305,7 @@ export class ConsolePage implements OnInit {
       this.closeLive();
       this.sessions.set([]);
       this.detail.set(null);
+      this.invitation.set(null);
     }
     this.error.set(message(error));
   }

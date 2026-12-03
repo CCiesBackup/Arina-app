@@ -11,14 +11,14 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 class ResearchData {
-    record Summary(UUID id, long number, String identifier, String participantName, Status status, String condition,
+    record Summary(UUID id, long number, String participantId, Status status, String condition,
                    boolean realMode, String workflowVersion, String questionnaireVersion, String stepId, String stepTitle,
                    Type section, Integer gesture, int position, int total, int progress, Instant createdAt, Instant lastActivity,
                    Instant completedAt, Instant expiresAt, boolean connected, long answers, String videoState,
                    List<StudyData.Event> recentErrors) {}
     record Response(String stepId, String questionId, String question, String answer, Instant submittedAt) {}
     record Gesture(int number, String meaning, String answer, Instant submittedAt) {}
-    record Detail(Summary session, String firstName, String lastName, List<Response> questionnaire, List<Response> examples,
+    record Detail(Summary session, List<Response> questionnaire, List<Response> examples,
                   List<Gesture> gestures, List<StudyData.Event> events) {}
     record Configuration(boolean explanationEnabled, boolean realMode, String workflowVersion, String questionnaireVersion,
                          boolean backend, boolean database, String reportZone, Instant latestBackup) {}
@@ -66,7 +66,9 @@ class ResearchData {
     Detail detail(UUID id) { return detail(sessions.findById(id).orElseThrow(StudyError::missing)); }
 
     @Transactional(readOnly = true)
-    List<Detail> details() { return sessions.findAllByOrderBySessionNumberDesc().stream().map(this::detail).toList(); }
+    List<Detail> details() {
+        return sessions.findAllByOrderBySessionNumberDesc().stream().filter(s -> participantId(s) != null).map(this::detail).toList();
+    }
 
     private Detail detail(StudySession session) {
         var snapshot = data.snapshot(session.configurationId);
@@ -95,8 +97,7 @@ class ResearchData {
             }
         }
         gestures.sort(Comparator.comparingInt(Gesture::number));
-        return new Detail(summary(session, snapshot, saved, events), session.firstName, session.lastName,
-                questionnaire, examples, gestures, events);
+        return new Detail(summary(session, snapshot, saved, events), questionnaire, examples, gestures, events);
     }
 
     private Summary summary(StudySession s, Snapshot snapshot, List<StudyData.Saved> saved, List<StudyData.Event> events) {
@@ -110,11 +111,16 @@ class ResearchData {
                 .map(StudyData.Event::type).findFirst().orElse(null);
         List<StudyData.Event> errors = events.reversed().stream()
                 .filter(e -> e.type().equals("VIDEO_FAILED") || e.type().equals("CONNECTION_INTERRUPTED")).limit(3).toList();
-        return new Summary(s.id, s.sessionNumber, s.identifier, s.firstName == null ? null : s.firstName + " " + s.lastName,
+        return new Summary(s.id, s.sessionNumber, participantId(s),
                 status, condition, s.realMode, snapshot.workflowVersion(), snapshot.questionnaireVersion(), step.id(), step.title(),
                 step.type(), step.type() == Type.STUDY_QUESTION ? snapshot.assets().get(step.videoId()).number() : null,
                 s.stepIndex + 1, steps.size(), status == Status.COMPLETED ? 100 : Math.round(s.stepIndex * 100f / (steps.size() - 1)),
                 s.createdAt, s.lastActivity, s.completedAt, s.expiresAt, connected, saved.size(), videoState, errors);
+    }
+
+    private static String participantId(StudySession session) {
+        if (!session.tokenRequired) return "legacy-" + session.sessionNumber;
+        return session.identifier.startsWith("uninitialized#") ? null : session.identifier;
     }
 
     Configuration configuration() {

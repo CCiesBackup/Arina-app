@@ -8,6 +8,7 @@ const ageQuestion: Question = {id: 'age', label: 'Wie alt sind Sie?', type: 'SIN
 
 afterEach(() => {
   TestBed.resetTestingModule();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   localStorage.clear();
 });
@@ -40,15 +41,15 @@ describe('Participant workflow', () => {
     expect(fixture.nativeElement.querySelector('progress').max).toBe(108);
   });
 
-  it('clears the optional access code when the session is reset', async () => {
+  it('clears the participation code when the session is reset', async () => {
     const welcome = {step: {id: 'welcome', type: 'WELCOME', title: 'Willkommen', questions: [], content: [],
-      video: null, illustration: null}, accessCodeRequired: true, total: 98};
+      video: null, illustration: null}, total: 98};
     vi.stubGlobal('fetch', vi.fn(async (path: string) => path.endsWith('/session')
       ? new Response(null, {status: 404}) : Response.json(welcome)));
     const fixture = TestBed.createComponent(StudyPage);
     const page = fixture.componentInstance;
     await page.restore();
-    page.code.setValue('test-only');
+    page.code.setValue('012345');
     page.command.setValue('reset');
 
     await page.submitCommand(new Event('submit'));
@@ -75,5 +76,40 @@ describe('Participant workflow', () => {
     expect(request.mock.calls.filter(([url]) => url.endsWith('/advance'))).toHaveLength(1);
     expect(fixture.componentInstance.form.controls['age'].value).toBe('31 - 45 Jahre');
     expect(fixture.componentInstance.error()).toContain('Verbindung');
+  });
+
+  it('lets a slow download continue while bytes arrive and offers a retry after two minutes without progress', async () => {
+    vi.useFakeTimers();
+    const video = {url: '/api/study/media/test', mode: 'blob', autoplay: true, seek: true};
+    const state = {revision: 4, draftSequence: 0, status: 'IN_PROGRESS', position: 11, total: 98, expiresAt: '2026-12-02T18:00:00Z',
+      step: {id: 'study-1', type: 'STUDY_QUESTION', title: 'Gebärde 1', content: [], questions: [], video, illustration: null}, draft: {}};
+    let completeRead!: (chunk: ReadableStreamReadResult<Uint8Array>) => void;
+    const read = () => new Promise<ReadableStreamReadResult<Uint8Array>>(resolve => { completeRead = resolve; });
+    vi.stubGlobal('fetch', vi.fn(async (path: string) => {
+      if (path === video.url) return {ok: true, headers: new Headers({'Content-Length': '4'}), body: {getReader: () => ({read})}};
+      if (path.endsWith('/session')) return Response.json(state);
+      return new Response(null, {status: 204});
+    }));
+    const fixture = TestBed.createComponent(StudyPage);
+    const page = fixture.componentInstance;
+    await page.restore();
+
+    for (let received = 1; received <= 3; received++) {
+      await vi.advanceTimersByTimeAsync(60_000);
+      completeRead({done: false, value: new Uint8Array([received])});
+      await Promise.resolve();
+      expect(page.percent()).toBe(received * 25);
+      expect(page.buffering()).toBe(true);
+      expect(page.mediaError()).toBe('');
+    }
+
+    await vi.advanceTimersByTimeAsync(119_999);
+    expect(page.buffering()).toBe(true);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(page.buffering()).toBe(false);
+    expect(page.mediaError()).toBe('Das Video konnte nicht geladen werden.');
+    completeRead({done: true, value: undefined});
+    await Promise.resolve();
+    expect(page.source()).toBe('');
   });
 });

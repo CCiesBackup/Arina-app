@@ -5,10 +5,11 @@ The supplied macro-enabled PowerPoint contains 104 slides in presentation order.
 | Slide | Workflow IDs | Purpose |
 | --- | --- | --- |
 | 1 | welcome | Study title and initial landing page |
+| — | access | Six-digit participation code issued by the researcher |
 | 2 | consent | Voluntary participation, external written consent, confidentiality, withdrawal, duration and compensation |
 | 3 | compensation | Separate compensation form and email instructions |
 | 4 | procedure | Study outline. The sentence announcing the optional introduction appears only in the explanation condition |
-| — | identify, demographics | Participant name and final background questionnaire |
+| — | demographics | Final background questionnaire |
 | 5–14 | explanation-5 through explanation-14 | Optional introduction, iconicity, strategies, sign parameters and guessing guidance |
 | 15 | task | Mandatory shared instructions, including same-page answer, spontaneous guessing and no feedback. Videos play once automatically and offer an explicit replay button |
 | 16–17 | example-1 through example-2 | Two practice videos, each with a required answer on the same step |

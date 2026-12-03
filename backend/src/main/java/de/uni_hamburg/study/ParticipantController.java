@@ -29,7 +29,7 @@ class ParticipantController {
         var started = sessions.create(request);
         var cookie = ResponseCookie.from(COOKIE, started.token()).path("/api/study")
                 .httpOnly(true).secure(options.secureCookie()).sameSite("Strict")
-                .maxAge(Duration.ofMinutes(options.sessionMinutes()).plusDays(1)).build();
+                .maxAge(Duration.ofDays(1)).build();
         return ResponseEntity.ok().header(HttpHeaders.SET_COOKIE, cookie.toString()).body(started.state());
     }
 
@@ -39,6 +39,11 @@ class ParticipantController {
     @PostMapping("/session/advance")
     State advance(@CookieValue(name = COOKIE, required = false) String token, @RequestBody Change request) {
         return sessions.advance(token, request);
+    }
+
+    @PostMapping("/session/access")
+    State claim(@CookieValue(name = COOKIE, required = false) String token, @RequestBody AccessCode request) {
+        return sessions.claim(token, request);
     }
 
     @PostMapping("/session/back")

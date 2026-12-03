@@ -30,34 +30,25 @@ class Reports {
         this.timestamp = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm").withZone(options.reportZone());
     }
 
-    String filename(Detail detail, boolean anonymous) {
-        return participantId(detail.session(), anonymous).replaceAll("[^\\p{L}\\p{N}_-]", "_");
+    String filename(Detail detail) {
+        return detail.session().participantId();
     }
 
-    private static String participantId(Summary s, boolean anonymous) {
-        return anonymous ? "P%03d".formatted(s.number()) : s.identifier();
-    }
-
-    byte[] answers(List<Detail> details, boolean anonymous, boolean excel) {
+    byte[] answers(List<Detail> details, boolean excel) {
         var csv = new Csv(excel);
-        csv.row("participant_id", "session_number", "session_status", "experimental_condition", "workflow_version",
-                "questionnaire_version", "study_mode", "gesture_number", "gesture_meaning", "participant_answer", "answer_timestamp");
+        csv.row("participant_id", "gesture_number", "gesture_meaning", "participant_answer");
         for (Detail detail : details) {
-            var s = detail.session();
             for (Gesture g : detail.gestures()) {
-                csv.row(participantId(s, anonymous), s.number(), s.status(), s.condition(), s.workflowVersion(),
-                        s.questionnaireVersion(), s.realMode() ? "REAL" : "DEVELOPMENT", g.number(), g.meaning(),
-                        g.answer(), g.submittedAt());
+                csv.row(detail.session().participantId(), g.number(), g.meaning(), g.answer());
             }
         }
         return csv.bytes();
     }
 
-    byte[] participants(List<Detail> details, boolean anonymous, boolean excel) {
+    byte[] participants(List<Detail> details, boolean excel) {
         var csv = new Csv(excel);
         var header = new ArrayList<Object>(List.of("participant_id", "session_number", "session_status",
                 "experimental_condition", "workflow_version", "questionnaire_version", "study_mode", "started_at", "completed_at"));
-        if (!anonymous) header.addAll(List.of("first_name", "last_name"));
         header.addAll(List.of("step_id", "question_id", "question", "answer", "answer_timestamp"));
         csv.row(header.toArray());
         for (Detail detail : details) {
@@ -65,10 +56,9 @@ class Reports {
             List<Response> responses = detail.questionnaire().isEmpty()
                     ? Collections.singletonList(null) : detail.questionnaire();
             for (Response q : responses) {
-                var row = new ArrayList<Object>(List.of(participantId(s, anonymous), s.number(), s.status(),
+                var row = new ArrayList<Object>(List.of(s.participantId(), s.number(), s.status(),
                         s.condition(), s.workflowVersion(), s.questionnaireVersion(), s.realMode() ? "REAL" : "DEVELOPMENT", s.createdAt()));
                 row.add(s.completedAt());
-                if (!anonymous) { row.add(detail.firstName()); row.add(detail.lastName()); }
                 if (q == null) row.addAll(Collections.nCopies(5, null));
                 else Collections.addAll(row, q.stepId(), q.questionId(), q.question(), q.answer(), q.submittedAt());
                 csv.row(row.toArray());
@@ -77,28 +67,27 @@ class Reports {
         return csv.bytes();
     }
 
-    byte[] events(List<Detail> details, boolean anonymous, boolean excel) {
+    byte[] events(List<Detail> details, boolean excel) {
         var csv = new Csv(excel);
         csv.row("participant_id", "step_id", "event_type", "client_timestamp", "server_timestamp", "revision");
         for (Detail detail : details) {
             for (var event : detail.events()) {
-                csv.row(participantId(detail.session(), anonymous), event.stepId(), event.type(), event.clientAt(),
+                csv.row(detail.session().participantId(), event.stepId(), event.type(), event.clientAt(),
                         event.receivedAt(), event.revision());
             }
         }
         return csv.bytes();
     }
 
-    byte[] pdf(Detail detail, boolean anonymous) {
+    byte[] pdf(Detail detail) {
         try (var document = new PDDocument(); var output = new ByteArrayOutputStream()) {
             var font = PDType0Font.load(document, options.pdfFont().toFile());
             var logo = PDImageXObject.createFromFileByContent(options.logo().toFile(), document);
             var s = detail.session();
-            String id = participantId(s, anonymous);
+            String id = s.participantId();
             var pdf = new Layout(document, font, logo, id, timestamp.format(clock.instant()));
             pdf.page("Studienbericht", false);
-            if (!anonymous) pdf.field("Name der Versuchsperson", s.participantName());
-            pdf.field("Sitzungskennung", id);
+            pdf.field("Teilnehmer-ID", id);
             pdf.field("Status", status(s.status()) + (s.realMode() ? " · Studienmodus" : " · Entwicklungsmodus"));
             pdf.field("Studienbeginn", timestamp.format(s.createdAt()));
             pdf.field("Abschluss · Dauer", s.completedAt() == null ? "—" : timestamp.format(s.completedAt()) + " · "
@@ -122,7 +111,7 @@ class Reports {
 
     private static String status(Protocol.Status status) {
         return switch (status) {
-            case UNINITIALIZED -> "Ohne Namensangabe";
+            case UNINITIALIZED -> "Wartet auf Aktivierung";
             case IN_PROGRESS -> "Läuft";
             case COMPLETED -> "Abgeschlossen";
             case ABANDONED -> "Abgebrochen";

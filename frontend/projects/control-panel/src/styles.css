@@ -46,3 +46,9 @@ summary { color: var(--teal-dark); cursor: pointer; font-weight: 700; margin-blo
 .maintenance input { max-width: 16rem; display: block; margin: .3rem 0 .65rem; }
 @media (max-width: 740px) { .overview-grid { grid-template-columns: 1fr; gap: 0; } }
 @media (max-width: 470px) { .tabs { gap: .3rem .55rem; font-size: .875rem; } .tabs .signout { font-size: .85rem; } }
+.invitation-form .inline, .invitation-result .inline { align-items: center; flex-wrap: wrap; }
+.invitation-form input { width: min(100%, 20rem); }
+.invitation-form p, .invitation-result p { margin-block: .35rem; }
+.invitation-result { margin-block-start: 1rem; }
+.invitation-result label { display: block; margin-block-end: .35rem; }
+.issued-code { width: 9.5rem; font-size: 1.15rem; letter-spacing: .18em; font-variant-numeric: tabular-nums; }

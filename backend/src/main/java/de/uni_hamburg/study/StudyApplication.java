@@ -23,10 +23,9 @@ public class StudyApplication {
 
     @ConfigurationProperties("study")
     public record Options(Path contentDir, Path videoDir, Path backupDir, Path logo, Path pdfFont,
-                          int maxVideoMb, String mediaMode, int sessionMinutes, boolean secureCookie,
-                          String accessCode, ZoneId reportZone) {
+                          int maxVideoMb, String mediaMode, boolean secureCookie, ZoneId reportZone) {
         public Options {
-            if (sessionMinutes < 1 || maxVideoMb < 1 || !java.util.Set.of("blob", "stream").contains(mediaMode)) {
+            if (maxVideoMb < 1 || !java.util.Set.of("blob", "stream").contains(mediaMode)) {
                 throw new IllegalArgumentException("Invalid study runtime settings");
             }
         }

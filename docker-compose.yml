@@ -24,8 +24,6 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${STUDY_DB_NAME:-hamburg_study}
       SPRING_DATASOURCE_USERNAME: study
       SPRING_DATASOURCE_PASSWORD: *database-password
-      STUDY_ACCESS_CODE: ${STUDY_ACCESS_CODE:-}
-      SESSION_MINUTES: ${SESSION_MINUTES:-180}
       SECURE_STUDY_COOKIE: ${SECURE_STUDY_COOKIE:-false}
       REPORT_ZONE: ${REPORT_ZONE:-Europe/Berlin}
       MAX_VIDEO_MB: ${MAX_VIDEO_MB:-50}

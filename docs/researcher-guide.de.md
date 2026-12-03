@@ -8,7 +8,7 @@ Starten Sie Docker Desktop mit Linux-Containern. Legen Sie die MP4-Dateien nach 
 docker compose up -d
 ```
 
-Die Teilnehmeranwendung läuft auf Port 18080. Melden Sie sich in der Studienleitung auf Port 18081 mit `Oktopus!` an. Docker legt die Datenbank beim ersten Start an. Für optionale Einstellungen wie einen Zugangscode oder andere Ports können Sie eine lokale `.env` anhand von `.env.example` anlegen. [Teilnehmeranwendung](http://127.0.0.1:18080) · [Studienleitung](http://127.0.0.1:18081)
+Die Teilnehmeranwendung läuft auf Port 18080. Melden Sie sich in der Studienleitung auf Port 18081 mit `Oktopus!` an. Docker legt die Datenbank beim ersten Start an. Für optionale Einstellungen wie andere Ports können Sie eine lokale `.env` anhand von `.env.example` anlegen. [Teilnehmeranwendung](http://127.0.0.1:18080) · [Studienleitung](http://127.0.0.1:18081)
 
 Mit `docker compose down` beenden Sie den Betrieb und behalten das Datenbank-Volume. Manuelles Löschen von Volumes, pauschale Docker-Aufräumbefehle, ein Docker-Desktop-Reset und ein Festplattenausfall können die Forschungskopie gefährden. Bewahren Sie geprüfte Sicherungen auf einem getrennten, geschützten Datenträger auf.
 
@@ -38,21 +38,21 @@ ffmpeg -i "eingabe.mov" -map 0:v:0 -map "0:a:0?" -map_metadata -1 -map_chapters 
    ngrok http http://127.0.0.1:18080 --inspect=false
    ```
 
-5. Geben Sie die angezeigte HTTPS-Adresse und gegebenenfalls den Zugangscode an die eingeladene Versuchsperson. Öffnen Sie selbst die Studienleitung auf dem lokalen Rechner. Aktualisieren Sie den Port im ngrok-Befehl, falls Sie ihn geändert haben.
-6. Beobachten Sie die Sitzung unter **Übersicht**. Wenn die Verbindung unterbrochen ist, lassen Sie die Person dieselbe Adresse im selben Browserprofil erneut öffnen. Die Sitzung ist standardmäßig drei Stunden ab dem ersten `Weiter` wiederherstellbar. Nach Ablauf erscheinen die gespeicherten Daten weiter in der Verwaltung.
+5. Öffnen Sie **Übersicht → Neue Studie starten**. Geben Sie die Teilnehmer-ID ein und klicken Sie auf **Code erstellen**. Erlaubt sind bis zu 64 Zeichen aus A–Z, a–z, 0–9, Bindestrich und Unterstrich. Das erste Zeichen muss ein Buchstabe oder eine Ziffer sein. Kopieren Sie den sechsstelligen Teilnahme-Code und geben Sie ihn zusammen mit der HTTPS-Adresse an die eingeladene Person weiter. Der Code ist ab Erstellung drei Stunden gültig und kann einmal verwendet werden. Wenn Sie für dieselbe ID vor der Verwendung einen neuen Code erstellen, verfällt der vorherige.
+6. Die Person gibt den Code auf Seite 2 ein und aktiviert die Sitzung mit **Weiter** auf Seite 3. Ab diesem Zeitpunkt hat sie drei Stunden Zeit. Wenn die Verbindung unterbrochen ist, kann sie die Adresse im selben Browserprofil erneut öffnen. Beobachten Sie die Sitzung unter **Übersicht**. Nach Ablauf bleiben die gespeicherten Daten in der Verwaltung verfügbar.
 7. Prüfen Sie den Abschluss. Exportieren Sie bei Bedarf PDF oder CSV und sichern Sie die Datenbank erneut. Beenden Sie ngrok nach dem Termin.
 
 Wenn beim Speichern eine Verbindungsmeldung erscheint, soll die Person die Seite geöffnet lassen und `Weiter` erneut wählen. Wenn das Video beim Laden scheitert, verwendet **Erneut versuchen** denselben Schritt. Bei großen Dateien oder schwächeren Geräten können Sie für den nächsten Termin `MEDIA_MODE=stream` in `.env` setzen und die Einstellung mit `docker compose up -d` übernehmen. Wird ein konfiguriertes Video während der Sitzung ersetzt, benötigt die Sitzung die ursprüngliche Datei mit identischem Inhalt. Die Studienleitung kann eine laufende Sitzung nach Bestätigung abbrechen.
 
 ## Probelauf und Antwortkorrektur
 
-Das Computersymbol öffnet die Studienkonsole im Entwicklungs- und Studienmodus. Mit `jump 20` springen Sie zu Schritt 20 der gewählten Versuchsbedingung. Die Fortschrittsanzeige nennt die Gesamtzahl. Mit `reset` oder `jump 1` gelangen Sie zurück zur Startseite. Eine laufende Sitzung wird dabei abgebrochen und bleibt im Sitzungsverlauf erhalten.
+Das Computersymbol öffnet die Studienkonsole im Entwicklungs- und Studienmodus. Nach der Aktivierung gelangen Sie mit `jump 20` zu Schritt 20 der gewählten Versuchsbedingung. Die Fortschrittsanzeige nennt die Gesamtzahl. Mit `reset` oder `jump 1` gelangen Sie zurück zur Startseite. Eine laufende Sitzung wird dabei abgebrochen und bleibt im Sitzungsverlauf erhalten.
 
 **Zurück** öffnet einmal den unmittelbar vorherigen Schritt. **Weiter** speichert eine eventuelle Korrektur und führt zum ursprünglichen Schritt mit dessen Eingaben zurück. Sobald Sie einen weiteren Schritt erreichen, steht die Korrekturmöglichkeit wieder zur Verfügung. Videos starten automatisch einmal. **Video neu starten** spielt die Aufnahme erneut ab.
 
 ## Exporte, Sicherung und Wiederherstellung
 
-Die Sitzungsdetails bieten PDF und CSV. **Sitzungen** bietet gemeinsame CSV-Dateien für experimentelle Antworten, Fragebögen und Ereignisse. Gemeinsame Exporte sind standardmäßig pseudonymisiert. Prüfen Sie Freitextantworten vor einer Weitergabe auf identifizierende Angaben. **CSV für deutsches Excel** verwendet Semikolon und UTF-8-BOM.
+Die Sitzungsdetails bieten PDF und CSV mit der zugewiesenen Teilnehmer-ID. **Sitzungen** bietet gemeinsame CSV-Dateien für experimentelle Antworten, Fragebögen und Ereignisse. Der Export der experimentellen Antworten enthält die Teilnehmer-ID, die Gebärdennummer, die Bedeutung und die Antwort. Ältere Sitzungen aus dem Namensverfahren erscheinen unter `legacy-` mit der bisherigen Sitzungsnummer. **CSV für deutsches Excel** verwendet Semikolon und UTF-8-BOM.
 
 ```powershell
 .\scripts\backup.ps1

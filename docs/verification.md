@@ -39,15 +39,15 @@ Use Java 21, Maven, Node 22.12 or newer within the 22.x line, and Docker Desktop
 ## Verified locally on Windows
 
 - All four Compose services started. The participant and researcher proxies published separate loopback ports. PostgreSQL and the backend had no host ports.
-- Passed 13 Java unit and PostgreSQL integration tests, both Angular suites, and all seven Playwright scenarios on Edge. Checked the participant and researcher headers at 320px and 1280px.
+- Passed 16 Java unit and PostgreSQL integration tests, both Angular suites, and all nine Playwright scenarios on Edge. Checked the participant and researcher headers at 320px and 1280px.
 - Restarted the backend and participant proxy and recovered the existing session at the questionnaire with a saved draft. The PowerShell backup and restore run reproduced the session, answer, and event totals in a fresh database.
-- Checked named and pseudonymized PDF output and individual and combined CSV output using synthetic data. Checked all PowerShell and Bash scripts for syntax. The PowerShell backup and restore scripts were exercised against PostgreSQL.
+- Checked participant IDs in PDF output and in individual and combined CSV output using synthetic data. Checked all PowerShell and Bash scripts for syntax. The PowerShell backup and restore scripts were exercised against PostgreSQL.
 
 ## Coverage
 
-- JUnit covers configuration validation, Unicode identifiers, question types and spreadsheet-safe CSV. Testcontainers covers empty schema migration, concurrent starts and transitions, condition snapshots, draft ordering, report generation, media authorization and byte ranges, expiry, retry deduplication, authenticated SSE initialization, single-step correction, and console commands in both modes.
+- JUnit covers Unicode responses, question types and spreadsheet-safe CSV. Testcontainers covers schema migration, concurrent starts and claims, activation, both expiry windows, retries, older snapshots, report generation, condition snapshots, draft ordering, media authorization and byte ranges, authenticated SSE, single-step correction, and console commands in both modes.
 - Angular tests render a recovered form, check disabled duplicate submission, preserve the current response during a failed request, and test the researcher’s search, filters and sorting.
-- Playwright submits the final questionnaire, traverses all 87 experimental trials in both conditions, downloads reports, tests mobile restoration and a dropped response after a database commit, checks the public proxy boundary and required confirmation for study mode, and retries video without incrementing the revision. It monitors live updates with the polling fallback and checks the compact header, rehearsal commands, answer correction, and single-play video. At 320×480 it scrolls the questionnaire and verifies that the footer and video frame stay in place when changing steps. It also checks the dashboard completion state while the researcher has the overview open.
-- The 87-trial PDF test verifies long German responses, Unicode names, repeated headers and pseudonymization.
+- Playwright checks code generation and copying in the control panel, the six-digit entry and activation screens, and the expired-access page. It submits the final questionnaire, traverses all 87 experimental trials in both conditions, downloads reports, tests mobile restoration and a dropped response after a database commit, checks the public proxy boundary and required confirmation for study mode, and retries video without incrementing the revision. It monitors live updates with the polling fallback and checks rehearsal commands, answer correction, and single-play video.
+- The 87-trial PDF test verifies the participant ID, long German responses and repeated headers.
 
 A live ngrok endpoint needs an authenticated agent and the approved study materials for a real appointment. Local test data and the supplied development video are for rehearsal. See the [German guide](researcher-guide.de.md).

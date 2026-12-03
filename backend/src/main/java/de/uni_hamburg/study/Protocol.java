@@ -8,7 +8,7 @@ import java.util.Map;
 import java.util.UUID;
 
 final class Protocol {
-    enum Type { WELCOME, INFORMATION, PARTICIPANT_IDENTIFICATION, QUESTIONNAIRE, EXPLANATION,
+    enum Type { WELCOME, ACCESS_CODE, INFORMATION, PARTICIPANT_IDENTIFICATION, QUESTIONNAIRE, EXPLANATION,
         EXAMPLE_VIDEO, EXAMPLE_QUESTION, STUDY_VIDEO, STUDY_QUESTION, COMPLETION }
     enum Field { TEXT, MULTILINE, NUMBER, SINGLE_CHOICE, MULTIPLE_CHOICE, DROPDOWN }
     enum Status { UNINITIALIZED, IN_PROGRESS, COMPLETED, ABANDONED, EXPIRED }
@@ -91,8 +91,9 @@ final class Protocol {
                 Player video, Picture illustration, Slide slide) {}
     record State(Status status, int revision, int draftSequence, int position, int total, Instant expiresAt,
                  View step, Map<String, JsonNode> draft, boolean canBack) {}
-    record Welcome(View step, boolean accessCodeRequired, int total) {}
-    record Create(String startKey, String accessCode, Integer jumpTo) {}
+    record Welcome(View step, int total) {}
+    record Create(String startKey) {}
+    record AccessCode(int revision, String code) {}
     record Jump(int revision, int position) {}
     record Change(String stepId, int revision, int draftSequence, Map<String, JsonNode> answers) {}
     record ClientEvent(UUID id, String stepId, int revision, String type, Instant clientAt) {}

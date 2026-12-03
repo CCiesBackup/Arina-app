@@ -25,12 +25,34 @@
           <h1>Studienübersicht</h1>
           <span class="connection">{{ connection() === 'live' ? 'Live verbunden' : connection() === 'poll' ? 'Regelmäßige Abfrage' : 'Verbindung wird aufgebaut' }}</span>
         </div>
+        <section class="panel invitation-panel">
+          <h2>Neue Studie starten</h2>
+          <form class="invitation-form" (submit)="$event.preventDefault(); issueInvitation()">
+            <label for="participant-id">Teilnehmer-ID</label>
+            <p id="participant-id-help" class="muted">Beginnen Sie mit einem Buchstaben (A–Z, a–z) oder einer Ziffer. Bindestriche und Unterstriche sind ebenfalls erlaubt.</p>
+            <div class="inline">
+              <input id="participant-id" [formControl]="participantId" type="text" autocomplete="off" spellcheck="false"
+                aria-describedby="participant-id-help" [readOnly]="busy()" [attr.aria-invalid]="participantId.dirty && participantId.invalid ? true : null">
+              <button type="submit" [disabled]="busy() || participantId.invalid">Code erstellen</button>
+            </div>
+          </form>
+          @if (invitation(); as invite) {
+            <div class="invitation-result">
+              <label for="issued-code">Teilnahme-Code für {{ invite.participantId }}</label>
+              <div class="inline">
+                <input #issuedCode id="issued-code" class="issued-code" [value]="invite.code" readonly (focus)="issuedCode.select()">
+                <button type="button" class="secondary" (click)="copyInvitation(issuedCode)">Code kopieren</button>
+              </div>
+              <p class="muted">Gültig bis {{ date(invite.expiresAt) }}.</p>
+              @if (invitationFeedback()) { <p role="status">{{ invitationFeedback() }}</p> }
+            </div>
+          }
+        </section>
         <div class="overview-grid">
           <section class="panel active">
             @if (featuredSession(); as s) {
               <h2>{{ s.status === 'COMPLETED' ? 'Studie abgeschlossen' : 'Aktuelle Sitzung' }}</h2>
-              <a class="session-link" [routerLink]="['/sitzungen', s.id]">{{ s.participantName || s.identifier }}</a>
-              @if (s.participantName) { <p class="muted">{{ s.identifier }}</p> }
+              <a class="session-link" [routerLink]="['/sitzungen', s.id]">{{ sessionLabel(s) }}</a>
               <div class="tags">
                 <span>{{ condition(s.condition) }}</span>
                 @if (s.status !== 'COMPLETED') {
@@ -94,7 +116,7 @@
         <section class="panel">
           <h2>Verlauf</h2>
           <div class="filters" [formGroup]="filters">
-            <label>Suche<input type="search" formControlName="query" placeholder="Name oder Sitzungskennung"></label>
+            <label>Suche<input type="search" formControlName="query" placeholder="Teilnehmer-ID oder Sitzung"></label>
             <label>Status<select formControlName="status"><option value="">Alle</option>
               @for (key of statusKeys; track key) { <option [value]="key">{{ statuses[key] }}</option> }
             </select></label>
@@ -104,29 +126,29 @@
             <label>Beginn ab<input type="date" formControlName="from"></label>
             <label>Beginn bis<input type="date" formControlName="through"></label>
             <label>Sortierung<select formControlName="sort">
-              <option value="start">Neueste zuerst</option><option value="oldest">Älteste zuerst</option><option value="name">Name</option>
+              <option value="start">Neueste zuerst</option><option value="oldest">Älteste zuerst</option><option value="participant">Teilnehmer-ID</option>
               <option value="progress">Fortschritt</option><option value="answers">Antwortanzahl</option><option value="completed">Abschluss</option>
             </select></label>
           </div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Sitzung</th><th>Name</th><th>Status</th><th>Bedingung</th><th>Beginn</th><th>Abschluss</th><th>Fortschritt</th><th>Antworten</th><th>Export</th></tr></thead>
+              <thead><tr><th>Teilnehmer-ID</th><th>Status</th><th>Bedingung</th><th>Beginn</th><th>Abschluss</th><th>Fortschritt</th><th>Antworten</th><th>Export</th></tr></thead>
               <tbody>
                 @for (s of table(); track s.id) {
-                  <tr><td><a [routerLink]="['/sitzungen',s.id]">{{ s.identifier }}</a></td><td>{{ s.participantName || '—' }}</td>
+                  <tr><td><a [routerLink]="['/sitzungen',s.id]">{{ sessionLabel(s) }}</a></td>
                     <td>{{ statuses[s.status] }}</td><td>{{ condition(s.condition) }}</td><td>{{ date(s.createdAt) }}</td>
                     <td>{{ date(s.completedAt) }}</td><td>{{ s.progress }} %</td><td>{{ s.answers }}</td>
-                    <td><div class="inline"><button class="secondary compact" (click)="download('sessions/' + s.id + '/report.pdf', true)" [attr.aria-label]="'PDF für ' + s.identifier">PDF</button>
-                      <button class="secondary compact" (click)="download('sessions/' + s.id + '/answers.csv', true)" [attr.aria-label]="'CSV für ' + s.identifier">CSV</button></div></td></tr>
-                } @empty { <tr><td colspan="9">Keine passenden Sitzungen.</td></tr> }
+                    <td>@if (s.participantId) {
+                      <div class="inline"><button class="secondary compact" (click)="download('sessions/' + s.id + '/report.pdf')" [attr.aria-label]="'PDF für ' + s.participantId">PDF</button>
+                        <button class="secondary compact" (click)="download('sessions/' + s.id + '/answers.csv')" [attr.aria-label]="'CSV für ' + s.participantId">CSV</button></div>
+                    }</td></tr>
+                } @empty { <tr><td colspan="8">Keine passenden Sitzungen.</td></tr> }
               </tbody>
             </table>
           </div>
         </section>
         <section class="panel exports">
           <h2>Gemeinsame Exporte</h2>
-          <p>Freitextantworten bleiben auch in pseudonymisierten Exporten enthalten.</p>
-          <label class="inline"><input type="checkbox" [formControl]="anonymous">Pseudonymisieren</label>
           <label class="inline"><input type="checkbox" [formControl]="excel">CSV für deutsches Excel</label>
           <div class="inline">
             <button class="secondary" (click)="download('exports/answers.csv')">Studienantworten</button>
@@ -138,12 +160,12 @@
       @case ('detail') {
         @if (detail(); as d) {
           <a routerLink="/sitzungen" class="back">Alle Sitzungen</a>
-          <h1>{{ d.session.identifier }}</h1>
+          <h1>{{ sessionLabel(d.session) }}</h1>
           <div class="overview-grid">
             <section class="panel">
               <h2>Sitzungsverlauf</h2>
               <dl class="facts">
-                <div><dt>Name</dt><dd>{{ d.session.participantName || '—' }}</dd></div>
+                <div><dt>Teilnehmer-ID</dt><dd>{{ d.session.participantId || '—' }}</dd></div>
                 <div><dt>Status</dt><dd>{{ statuses[d.session.status] }}</dd></div>
                 <div><dt>Versuchsbedingung</dt><dd>{{ condition(d.session.condition) }}</dd></div>
                 <div><dt>Modus</dt><dd>{{ d.session.realMode ? 'Studienmodus' : 'Entwicklungsmodus' }}</dd></div>
@@ -155,22 +177,28 @@
                 <div><dt>Ablauf · Fragebogen</dt><dd>{{ d.session.workflowVersion }} · {{ d.session.questionnaireVersion }}</dd></div>
               </dl>
             </section>
-            <section class="panel exports">
+            @if (d.session.participantId) { <section class="panel exports">
               <h2>Berichte</h2>
-              <label class="inline"><input type="checkbox" [formControl]="anonymous">Pseudonymisieren</label>
               <label class="inline"><input type="checkbox" [formControl]="excel">CSV für deutsches Excel</label>
               <div class="inline">
                 <button class="secondary" (click)="download('sessions/' + d.session.id + '/report.pdf')">PDF-Bericht</button>
                 <button class="secondary" (click)="download('sessions/' + d.session.id + '/answers.csv')">Antworten als CSV</button>
                 <button class="secondary" (click)="download('sessions/' + d.session.id + '/participants.csv')">Fragebogen als CSV</button>
               </div>
-            </section>
+            </section> }
           </div>
           <section class="panel">
             <h2>Fragebogen</h2>
             <dl class="facts">
               @for (q of d.questionnaire; track q.stepId + q.questionId) { <div><dt>{{ q.question }}</dt><dd>{{ q.answer }}</dd></div> }
               @empty { <div><dt>Keine Angaben gespeichert.</dt></div> }
+            </dl>
+          </section>
+          <section class="panel">
+            <h2>Übungsantworten</h2>
+            <dl class="facts">
+              @for (q of d.examples; track q.stepId + q.questionId) { <div><dt>Beispiel {{ $index + 1 }}</dt><dd>{{ q.answer }}</dd></div> }
+              @empty { <div><dt>Keine Übungsantwort gespeichert.</dt></div> }
             </dl>
           </section>
           <section class="panel">
@@ -182,13 +210,6 @@
                 }
               </tbody></table>
             </div>
-          </section>
-          <section class="panel">
-            <h2>Übungsantworten</h2>
-            <dl class="facts">
-              @for (q of d.examples; track q.stepId + q.questionId) { <div><dt>Beispiel {{ $index + 1 }}</dt><dd>{{ q.answer }}</dd></div> }
-              @empty { <div><dt>Keine Übungsantwort gespeichert.</dt></div> }
-            </dl>
           </section>
           <section class="panel">
             <details><summary>Ereignisprotokoll · {{ d.events.length }}</summary>
