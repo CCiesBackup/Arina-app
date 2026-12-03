@@ -2204,6 +2204,49 @@
         }
       ]
     },
+
+{
+      "id": "study-86",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 86",
+      "sourceSlide": 103,
+      "videoId": "study-86",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+
+    {
+      "id": "study-87",
+      "type": "STUDY_QUESTION",
+      "title": "Gebärde 87",
+      "sourceSlide": 103,
+      "videoId": "study-87",
+      "playback": {
+        "autoplay": true,
+        "seek": true
+      },
+      "questions": [
+        {
+          "id": "interpretation",
+          "label": "Antwort:",
+          "type": "MULTILINE",
+          "required": true,
+          "maxLength": 2000
+        }
+      ]
+    },
+
     {
       "id": "complete",
       "type": "COMPLETION",

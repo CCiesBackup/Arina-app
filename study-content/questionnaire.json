@@ -3,24 +3,121 @@
   "version": "1.1.0-provisional",
   "finalized": false,
   "questions": [
+    
     {
       "id": "age",
       "label": "Wie alt sind Sie?",
-      "type": "NUMBER",
+      "type": "SINGLE_CHOICE",
       "required": true,
-      "min": 18,
-      "max": 130
+      "options": [
+        "18 - 30 Jahre",
+        "31 - 45 Jahre",
+        "46 - 60 Jahre",
+        "über 60 Jahre"
+      ]
     },
+
     {
-      "id": "native-language",
-      "label": "Was ist Ihre Muttersprache?",
+      "id": "sex",
+      "label": "Wie beschreiben Sie Ihr Geschlecht?",
+      "type": "SINGLE_CHOICE",
+      "required": true,
+      "options": [
+        "weiblich",
+        "männlich",
+        "divers",
+        "keine Angabe"
+      ]
+    },
+
+    {
+      "id": "highest-degree",
+      "label": "Was ist Ihr höchster Bildungsabschluss?",
+      "type": "SINGLE_CHOICE",
+      "required": true,
+      "options": [
+        "Schulabschluss",
+        "Berufsausbildung",
+        "Bachelor",
+        "Master/Diplom/Staatsexamen",
+        "Promotion",
+        "Sonstiges"
+      ]
+    },
+
+    {
+      "id": "education",
+      "label": "Was ist Ihr aktueller Bildungsstatus?",
+      "type": "SINGLE_CHOICE",
+      "required": false,
+      "options": [
+        "Berufsausbildung",
+        "Bachelor",
+        "Master/Diplom/Staatsexamen",
+        "Promotion",
+        "Sonstiges"
+      ]
+    },
+
+    {
+      "id": "field",
+      "label": "Was studieren Sie bzw. in welchem Bereich sind Sie tätig?",
+      "type": "TEXT",
+      "required": true,
+      "maxLength": 400
+    },
+
+    {
+      "id": "native-languages",
+      "label": "Welche Sprache(n) haben Sie als Erstsprache(n) erworben? Mehrfachnennungen möglich.",
       "type": "TEXT",
       "required": true,
       "maxLength": 160
     },
+
     {
-      "id": "airplane",
-      "label": "Sind Sie ein Flugzeug?",
+      "id": "active-languages",
+      "label": "Welche weitere(n) Sprache(n) sprechen oder verwenden Sie regelmäßig ",
+      "type": "MULTILINE",
+      "required": true,
+      "maxLength": 160
+    },
+
+    {
+      "id": "german-learning",
+      "label": "Falls Deutsch nicht zu Ihren zuerst erworbenen Sprachen gehört: Seit wann lernen oder verwenden Sie Deutsch?",
+      "type": "TEXT",
+      "required": false,
+      "maxLength": 160
+    },
+
+    {
+      "id": "birth-country",
+      "label": "In welchem Land sind Sie geboren?",
+      "type": "TEXT",
+      "required": true,
+      "maxLength": 160
+    },
+
+    {
+      "id": "living-in-germany",
+      "label": "Falls Sie nicht in Deutschland geboren wurden: Seit wann leben bzw. wie lange lebten Sie in Deutschland oder in einem anderen deutschsprachigen Land? Bitte geben Sie möglichst das Jahr oder die ungefähre Dauer an.",
+      "type": "TEXT",
+      "required": false,
+      "maxLength": 160
+    },
+
+    {
+      "id": "childhood-countries",
+      "label": "In welchem Land bzw. in welchen Ländern sind Sie überwiegend aufgewachsen?",
+      "type": "TEXT",
+      "required": true,
+      "maxLength": 160
+    },
+
+    {
+      "id": "parents-non-german",
+      "label": "Ist mindestens ein Elternteil außerhalb Deutschlands geboren?",
       "type": "SINGLE_CHOICE",
       "required": true,
       "options": [
@@ -28,44 +125,55 @@
         "Nein"
       ]
     },
+
     {
-      "id": "education",
-      "label": "Was ist Ihr höchster Bildungsabschluss?",
+      "id": "parents-countries",
+      "label": "Falls ja: In welchem Land bzw. welchen Ländern wurde(n) Ihr(e) Elternteil(e) geboren?",
       "type": "TEXT",
-      "required": true,
-      "maxLength": 200
+      "required": false,
+      "maxLength": 160
     },
+
     {
-      "id": "field",
-      "label": "Was studieren Sie beziehungsweise in welchem Bereich sind Sie tätig?",
+      "id": "sign-language",
+      "label": "Haben Sie vor dieser Studie bereits eine Gebärdensprache gelernt oder verwendet?",
+      "type": "SINGLE_CHOICE",
+      "required": true,
+      "options": [
+        "Nein",
+        "Ja"
+      ]
+    },
+
+    {
+      "id": "deaf-people",
+      "label": "Haben Sie regelmäßig Kontakt zu gebärdensprachlichen Personen?",
+      "type": "SINGLE_CHOICE",
+      "required": true,
+      "options": [
+        "Nein",
+        "Ja, gelegentlich",
+        "Ja, regelmäßig"
+      ]
+    },
+
+    {
+      "id": "similar-studies",
+      "label": "Haben Sie schon einmal an einer ähnlichen Studie oder Aufgabe teilgenommen, bei der Sie die Bedeutung unbekannter Gebärden erraten sollten?",
+      "type": "SINGLE_CHOICE",
+      "required": true,
+      "options": [
+        "Nein",
+        "Ja"
+      ]
+    },
+
+    {
+      "id": "other",
+      "label": "Gibt es weitere sprachliche oder gebärdensprachliche Erfahrungen?",
       "type": "MULTILINE",
-      "required": true,
-      "maxLength": 400
-    },
-    {
-      "id": "sign-language-experience",
-      "label": "Wie schätzen Sie Ihre Erfahrung mit Gebärdensprache ein?",
-      "type": "DROPDOWN",
       "required": false,
-      "options": [
-        "Keine Erfahrung",
-        "Wenig Erfahrung",
-        "Einige Erfahrung",
-        "Viel Erfahrung"
-      ]
-    },
-    {
-      "id": "sign-language-contexts",
-      "label": "In welchen Zusammenhängen hatten Sie bereits Kontakt mit Gebärdensprache? (Mehrfachauswahl möglich)",
-      "type": "MULTIPLE_CHOICE",
-      "required": false,
-      "options": [
-        "Im persönlichen Umfeld",
-        "In der Schule, im Studium oder im Beruf",
-        "In Kursen oder Workshops",
-        "Über Medien oder soziale Netzwerke",
-        "In einem anderen Zusammenhang"
-      ]
+      "maxLength": 160
     }
   ]
 }
