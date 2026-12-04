@@ -36,10 +36,10 @@ class Reports {
 
     byte[] answers(List<Detail> details, boolean excel) {
         var csv = new Csv(excel);
-        csv.row("participant_id", "gesture_number", "gesture_meaning", "participant_answer");
+        csv.row("participant_id", "group_id", "gesture_number", "gesture_meaning", "participant_answer");
         for (Detail detail : details) {
             for (Gesture g : detail.gestures()) {
-                csv.row(detail.session().participantId(), g.number(), g.meaning(), g.answer());
+                csv.row(detail.session().participantId(), detail.session().groupId(), g.number(), g.meaning(), g.answer());
             }
         }
         return csv.bytes();
@@ -47,7 +47,7 @@ class Reports {
 
     byte[] participants(List<Detail> details, boolean excel) {
         var csv = new Csv(excel);
-        var header = new ArrayList<Object>(List.of("participant_id", "session_number", "session_status",
+        var header = new ArrayList<Object>(List.of("participant_id", "group_id", "session_number", "session_status",
                 "experimental_condition", "workflow_version", "questionnaire_version", "study_mode", "started_at", "completed_at"));
         header.addAll(List.of("step_id", "question_id", "question", "answer", "answer_timestamp"));
         csv.row(header.toArray());
@@ -58,6 +58,7 @@ class Reports {
             for (Response q : responses) {
                 var row = new ArrayList<Object>(List.of(s.participantId(), s.number(), s.status(),
                         s.condition(), s.workflowVersion(), s.questionnaireVersion(), s.realMode() ? "REAL" : "DEVELOPMENT", s.createdAt()));
+                row.add(1, s.groupId());
                 row.add(s.completedAt());
                 if (q == null) row.addAll(Collections.nCopies(5, null));
                 else Collections.addAll(row, q.stepId(), q.questionId(), q.question(), q.answer(), q.submittedAt());
@@ -69,10 +70,10 @@ class Reports {
 
     byte[] events(List<Detail> details, boolean excel) {
         var csv = new Csv(excel);
-        csv.row("participant_id", "step_id", "event_type", "client_timestamp", "server_timestamp", "revision");
+        csv.row("participant_id", "group_id", "step_id", "event_type", "client_timestamp", "server_timestamp", "revision");
         for (Detail detail : details) {
             for (var event : detail.events()) {
-                csv.row(detail.session().participantId(), event.stepId(), event.type(), event.clientAt(),
+                csv.row(detail.session().participantId(), detail.session().groupId(), event.stepId(), event.type(), event.clientAt(),
                         event.receivedAt(), event.revision());
             }
         }
@@ -88,11 +89,15 @@ class Reports {
             var pdf = new Layout(document, font, logo, id, timestamp.format(clock.instant()));
             pdf.page("Studienbericht", false);
             pdf.field("Teilnehmer-ID", id);
+            pdf.field("Gruppe", s.groupId() == null ? "—" : "Gruppe " + s.groupId());
             pdf.field("Status", status(s.status()) + (s.realMode() ? " · Studienmodus" : " · Entwicklungsmodus"));
             pdf.field("Studienbeginn", timestamp.format(s.createdAt()));
             pdf.field("Abschluss · Dauer", s.completedAt() == null ? "—" : timestamp.format(s.completedAt()) + " · "
                     + Duration.between(s.createdAt(), s.completedAt()).toMinutes() + " Min.");
-            pdf.field("Versuchsbedingung", s.condition().equals("WITH_EXPLANATION") ? "Mit Gebärdenerklärung" : "Ohne Gebärdenerklärung");
+            if (s.groupId() == null) {
+                pdf.field("Bisherige Versuchsbedingung", s.condition().equals("WITH_EXPLANATION")
+                        ? "Mit Gebärdenerklärung" : "Ohne Gebärdenerklärung");
+            }
             pdf.field("Ablauf · Fragebogen", s.workflowVersion() + "  /  " + s.questionnaireVersion());
             pdf.field("Abgegebene Studienantworten", detail.gestures().stream().filter(g -> g.answer() != null).count() + " von " + detail.gestures().size());
             pdf.heading("Fragebogen");

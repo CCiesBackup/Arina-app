@@ -52,6 +52,7 @@ interface State {
   step: View;
   draft: Record<string, Value>;
   canBack: boolean;
+  groupId: 1 | 2 | null;
 }
 interface Welcome { step: View; total: number }
 interface EventRecord { id: string; stepId: string; revision: number; type: string; clientAt: string }

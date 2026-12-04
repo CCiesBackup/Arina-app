@@ -48,6 +48,8 @@ summary { color: var(--teal-dark); cursor: pointer; font-weight: 700; margin-blo
 @media (max-width: 470px) { .tabs { gap: .3rem .55rem; font-size: .875rem; } .tabs .signout { font-size: .85rem; } }
 .invitation-form .inline, .invitation-result .inline { align-items: center; flex-wrap: wrap; }
 .invitation-form input { width: min(100%, 20rem); }
+.invitation-form .inline { align-items: end; }
+.invitation-group { display: grid; gap: .25rem; }
 .invitation-form p, .invitation-result p { margin-block: .35rem; }
 .invitation-result { margin-block-start: 1rem; }
 .invitation-result label { display: block; margin-block-end: .35rem; }

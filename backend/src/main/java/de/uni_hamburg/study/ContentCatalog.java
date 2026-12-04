@@ -42,7 +42,8 @@ class ContentCatalog {
             for (Step step : workflow.steps()) {
                 require(validId(step.id()) && ids.add(step.id()), "Ungültige oder doppelte Schritt-ID.");
                 require(step.type() != null && step.title() != null && !step.title().isBlank(), "Ein Schritt hat keinen Typ oder Titel.");
-                require(step.condition() == null || (step.type() == Type.EXPLANATION && step.condition().equals("explanationEnabled")),
+                require(step.condition() == null || (step.type() == Type.EXPLANATION
+                        && Set.of(GROUP_ONE_INTRO, GROUP_TWO_INTRO).contains(step.condition())),
                         "Ungültige Bedingung für einen Ablaufschritt.");
                 require(step.explanationOnlyParagraph() == null || (step.explanationOnlyParagraph() >= 0
                         && step.explanationOnlyParagraph() < step.content().size()), "Ungültiger Absatzindex.");
@@ -51,7 +52,11 @@ class ContentCatalog {
                     step = step.withQuestions(questionnaire.questions());
                 }
                 checkQuestions(step.questions());
-                checkSlide(step);
+                checkSlide(step, step.slide());
+                if (step.group2Slide() != null) {
+                    require(step.slide() != null && step.condition() == null, "Die alternative Einführungsfolie benötigt eine gemeinsame Folie.");
+                    checkSlide(step, step.group2Slide());
+                }
                 boolean needsVideo = switch (step.type()) {
                     case EXAMPLE_VIDEO, EXAMPLE_QUESTION, STUDY_VIDEO, STUDY_QUESTION -> true;
                     default -> false;
@@ -84,6 +89,9 @@ class ContentCatalog {
                     && steps.stream().noneMatch(s -> s.type() == Type.PARTICIPANT_IDENTIFICATION)
                     && steps.subList(0, 3).stream().allMatch(s -> s.condition() == null && s.questions().isEmpty()),
                     "Der Ablauf benötigt einen Start, einen Teilnahme-Code, eine Informationsseite und einen Abschluss.");
+            require(steps.stream().anyMatch(s -> GROUP_ONE_INTRO.equals(s.condition()))
+                    && steps.stream().anyMatch(s -> GROUP_TWO_INTRO.equals(s.condition())),
+                    "Für jede Gruppe ist eine Einführung erforderlich.");
             require(manifest.developmentFile() != null && manifest.developmentFile().matches("[a-zA-Z0-9-]+[.]mp4"),
                     "Ungültiger Dateiname für das Entwicklungsvideo.");
             require(manifest.overrides() != null && videoIds.containsAll(manifest.overrides().keySet()),
@@ -114,8 +122,7 @@ class ContentCatalog {
 
     private static boolean validId(String id) { return id != null && id.matches("[a-z][a-z0-9-]{0,79}"); }
 
-    private static void checkSlide(Step step) {
-        Slide slide = step.slide();
+    private static void checkSlide(Step step, Slide slide) {
         if (slide == null) return;
         require(step.content().isEmpty() && !slide.blocks().isEmpty(), "Ungültiger Inhalt für eine formatierte Seite.");
         require(!slide.illustrationStrip() || step.image() != null, "Für das gewünschte Bildformat fehlt die Illustration.");

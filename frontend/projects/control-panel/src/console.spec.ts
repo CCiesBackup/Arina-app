@@ -3,16 +3,16 @@ import { filterSessions, overviewSession, type Summary } from './console';
 
 const create = (number: number, participantId: string | null, patch: Partial<Summary> = {}): Summary => ({
   id: String(number), number, participantId, status: 'IN_PROGRESS',
-  condition: 'WITH_EXPLANATION', realMode: false, workflowVersion: '1.0.0', questionnaireVersion: '1.0.0',
+  groupId: 1, realMode: false, workflowVersion: '1.0.0', questionnaireVersion: '1.0.0',
   stepId: 'study-1', stepTitle: 'Gebärde 1:', section: 'STUDY_QUESTION', gesture: 1, position: 16, total: 106, progress: 15,
   createdAt: '2026-12-02T13:00:00Z', lastActivity: '2026-12-02T13:10:00Z', completedAt: null, expiresAt: '',
   connected: true, answers: 4, videoState: null, recentErrors: [], ...patch,
 });
 describe('Researcher history', () => {
   const sessions = [create(1, 'Study_001'), create(2, 'Study_002', {status: 'COMPLETED', progress: 100,
-    createdAt: '2026-12-01T13:00:00Z', condition: 'WITHOUT_EXPLANATION'})];
-  it('matches participant IDs and composes status, date and condition filters', () => {
-    expect(filterSessions(sessions, 'STUDY_001', 'IN_PROGRESS', 'WITH_EXPLANATION', '2026-12-02', '2026-12-02', 'start'))
+    createdAt: '2026-12-01T13:00:00Z', groupId: 2})];
+  it('matches participant IDs and composes status, date and group filters', () => {
+    expect(filterSessions(sessions, 'STUDY_001', 'IN_PROGRESS', '1', '2026-12-02', '2026-12-02', 'start'))
       .toEqual([sessions[0]]);
     expect(filterSessions(sessions, 'STUDY_001', 'COMPLETED', '', '', '', 'start')).toEqual([]);
   });

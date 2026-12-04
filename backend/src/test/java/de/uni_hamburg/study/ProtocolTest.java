@@ -23,7 +23,7 @@ class ProtocolTest {
     @Test
     void preservesUnicodeAndLineBreaksInRequiredResponses() {
         var step = new Step("study-1", Type.STUDY_QUESTION, "Gebärde 1", null, null, null, null, null,
-                null, null, null, null, List.of(new Question("answer", "Antwort", Field.MULTILINE, true, null, null, 100, null)), null);
+                null, null, null, null, List.of(new Question("answer", "Antwort", Field.MULTILINE, true, null, null, 100, null)), null, null);
         var answer = Answers.validate(step, Map.of("answer", TextNode.valueOf("Grüße\nÜberraschung")), true);
         assertThat(answer.get("answer").asText()).isEqualTo("Grüße\nÜberraschung");
         assertThatThrownBy(() -> Answers.validate(step, Map.of("answer", TextNode.valueOf(" ")), true)).isInstanceOf(StudyError.class);
@@ -33,7 +33,7 @@ class ProtocolTest {
     void validatesMultipleChoicesAndNumericBounds() {
         var step = new Step("demographics", Type.QUESTIONNAIRE, "Fragebogen", null, null, null, null, null, null,
                 null, null, null, List.of(new Question("number", "Zahl", Field.NUMBER, true, 18, 130, null, null),
-                new Question("choices", "Auswahl", Field.MULTIPLE_CHOICE, false, null, null, null, List.of("A", "B"))), null);
+                new Question("choices", "Auswahl", Field.MULTIPLE_CHOICE, false, null, null, null, List.of("A", "B"))), null, null);
         assertThat(Answers.validate(step, Map.of("number", IntNode.valueOf(40)), true)).hasSize(1);
         assertThat(Answers.validate(step, Map.of("number", IntNode.valueOf(1)), false)).hasSize(1);
         assertThatThrownBy(() -> Answers.validate(step, Map.of("number", IntNode.valueOf(1)), true)).isInstanceOf(StudyError.class);

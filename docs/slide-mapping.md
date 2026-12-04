@@ -8,9 +8,9 @@ The supplied macro-enabled PowerPoint contains 104 slides in presentation order.
 | — | access | Six-digit participation code issued by the researcher |
 | 2 | consent | Voluntary participation, external written consent, confidentiality, withdrawal, duration and compensation |
 | 3 | compensation | Separate compensation form and email instructions |
-| 4 | procedure | Study outline. The sentence announcing the optional introduction appears only in the explanation condition |
+| 4 | procedure | Study outline. The introduction sentence names the topic assigned to the participant |
 | — | demographics | Final background questionnaire |
-| 5–14 | explanation-5 through explanation-14 | Optional introduction, iconicity, strategies, sign parameters and guessing guidance |
+| 5–14 | explanation-5 through explanation-14 | Gruppe 1 introduction to iconicity, strategies, sign parameters and guessing guidance |
 | 15 | task | Mandatory shared instructions, including same-page answer, spontaneous guessing and no feedback. Videos play once automatically and offer an explicit replay button |
 | 16–17 | example-1 through example-2 | Two practice videos, each with a required answer on the same step |
 | 18 | trial-intro | Shared introduction to the main task |
@@ -25,3 +25,5 @@ The deck provides no experimental meanings, final questionnaire, signed consent 
 The age question uses four ranges starting at age 18. Participants sign the consent form separately from the app.
 
 Workflow 1.2.0 groups content into headings, lists, and notes. New sessions use the revised pages. Resumed sessions and their exports retain the workflow version recorded at session creation.
+
+Workflow 1.4.0 adds the Gruppe 2 introduction from `5-15-pttx.pptx` immediately after the background questionnaire. Slides 1–11 map to `group-2-intro-1` through `group-2-intro-11`. Slides 3–8 use the six supplied illustrations, and slide 9 uses a numbered summary. The shared instructions follow either introduction.

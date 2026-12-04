@@ -47,10 +47,9 @@ class SessionService {
     }
 
     Welcome welcome() {
-        var setting = settings.findById(1).orElseThrow();
         var steps = content.read().steps();
-        int total = (int) steps.stream().filter(step -> setting.explanationEnabled || step.condition() == null).count();
-        return new Welcome(view(steps.getFirst(), setting.explanationEnabled, null, null), total);
+        int total = (int) steps.stream().filter(step -> step.included(1, true)).count();
+        return new Welcome(view(steps.getFirst(), null, null), total);
     }
 
     @Transactional
@@ -66,11 +65,7 @@ class SessionService {
             available(session);
             return new Started(token(session.id, request.startKey()), state(session));
         }
-        var config = content.read();
-        var inventory = videos.scan(config, setting.realMode);
-        if (setting.realMode && !inventory.ready()) {
-            throw new StudyError(HttpStatus.SERVICE_UNAVAILABLE, "Die Studie ist noch nicht freigegeben. Bitte wenden Sie sich an die Studienleitung.");
-        }
+        String configurationId = captureConfiguration(setting.realMode);
         var now = clock.instant();
         var session = new StudySession();
         session.id = UUID.randomUUID();
@@ -82,9 +77,8 @@ class SessionService {
         session.tokenRequired = true;
         session.status = Status.UNINITIALIZED;
         session.realMode = setting.realMode;
-        session.explanationEnabled = setting.explanationEnabled;
-        session.configurationId = data.preserve(new Snapshot(config.workflow().version(), config.questionnaire().version(),
-                config.manifest().version(), config.steps(), inventory.assets(), config.illustrations()));
+        session.explanationEnabled = true;
+        session.configurationId = configurationId;
         session.stepIndex = 1;
         session.createdAt = now;
         session.lastActivity = now;
@@ -92,12 +86,22 @@ class SessionService {
         em.persist(session);
         em.flush();
         var state = state(session);
-        data.audit("SESSION_CONFIGURATION", Map.of("sessionNumber", session.sessionNumber, "configuration", session.configurationId,
-                "explanationEnabled", session.explanationEnabled, "realMode", session.realMode));
+        data.audit("SESSION_CONFIGURATION", Map.of("sessionNumber", session.sessionNumber, "configuration", configurationId,
+                "realMode", session.realMode));
         log(session, state.step().id(), "SESSION_CREATED", now);
         log(session, state.step().id(), "STEP_ENTERED", now);
         live.changed();
         return new Started(token, state);
+    }
+
+    private String captureConfiguration(boolean realMode) {
+        var config = content.read();
+        var inventory = videos.scan(config, realMode);
+        if (realMode && !inventory.ready()) {
+            throw new StudyError(HttpStatus.SERVICE_UNAVAILABLE, "Die Studie ist noch nicht freigegeben. Bitte wenden Sie sich an die Studienleitung.");
+        }
+        return data.preserve(new Snapshot(config.workflow().version(), config.questionnaire().version(),
+                config.manifest().version(), config.steps(), inventory.assets(), config.illustrations()));
     }
 
     @Transactional
@@ -108,10 +112,17 @@ class SessionService {
         Step step = currentStep(session);
         if (request.revision() != session.revision || step.type() != Type.ACCESS_CODE) throw StudyError.conflict();
         var invitation = access.claim(request.code());
+        // A browser may still be on the code screen with a snapshot from before group assignments existed.
+        if (data.snapshot(session.configurationId).steps().stream().noneMatch(s -> GROUP_TWO_INTRO.equals(s.condition()))) {
+            session.configurationId = captureConfiguration(session.realMode);
+        }
+        session.groupId = invitation.groupId();
         session.pendingParticipantId = invitation.participantId();
         session.expiresAt = invitation.expiresAt();
         session.stepIndex++;
         Instant now = clock.instant();
+        data.audit("SESSION_GROUP_ASSIGNED", Map.of("sessionNumber", session.sessionNumber, "groupId", session.groupId,
+                "configuration", session.configurationId));
         log(session, step.id(), "ACCESS_ACCEPTED", now);
         return enter(session, now);
     }
@@ -192,7 +203,7 @@ class SessionService {
         if (session.status == Status.UNINITIALIZED) throw accessRequired();
         if (request.revision() < session.revision) return state(session);
         if (request.revision() != session.revision) throw StudyError.conflict();
-        var steps = data.snapshot(session.configurationId).forCondition(session.explanationEnabled);
+        var steps = data.snapshot(session.configurationId).forGroup(session.groupId, session.explanationEnabled);
         int first = session.tokenRequired ? 3 : 2;
         if (request.position() < first || request.position() > steps.size()) {
             throw StudyError.invalid("Bitte wählen Sie einen Schritt von " + first + " bis " + steps.size() + ".");
@@ -298,7 +309,7 @@ class SessionService {
         var session = session(token, false);
         available(session);
         var snapshot = data.snapshot(session.configurationId);
-        var step = snapshot.forCondition(session.explanationEnabled).get(session.stepIndex);
+        var step = snapshot.forGroup(session.groupId, session.explanationEnabled).get(session.stepIndex);
         Asset asset = step.videoId() == null ? null : snapshot.assets().get(step.videoId());
         if (asset == null || !opaque(session, asset).equals(id)) throw StudyError.missing();
         return videos.resolve(asset);
@@ -309,7 +320,7 @@ class SessionService {
         var session = session(token, false);
         available(session);
         var snapshot = data.snapshot(session.configurationId);
-        var step = snapshot.forCondition(session.explanationEnabled).get(session.stepIndex);
+        var step = snapshot.forGroup(session.groupId, session.explanationEnabled).get(session.stepIndex);
         if (!name.equals(step.image())) throw StudyError.missing();
         try {
             var path = content.image(name);
@@ -333,16 +344,16 @@ class SessionService {
 
     private State state(StudySession session) {
         var snapshot = data.snapshot(session.configurationId);
-        var steps = snapshot.forCondition(session.explanationEnabled);
+        var steps = snapshot.forGroup(session.groupId, session.explanationEnabled);
         var step = steps.get(session.stepIndex);
         Asset asset = step.videoId() == null ? null : snapshot.assets().get(step.videoId());
         return new State(status(session), session.revision, session.draftSequence, session.stepIndex + 1, steps.size(),
-                session.expiresAt, view(step, session.explanationEnabled, session, asset),
+                session.expiresAt, view(step, session, asset),
                 step.type() == Type.PARTICIPANT_IDENTIFICATION ? Map.of() : session.draft,
-                canBack(session));
+                canBack(session), session.groupId);
     }
 
-    private View view(Step step, boolean explanation, StudySession session, Asset asset) {
+    private View view(Step step, StudySession session, Asset asset) {
         if (step.type() == Type.PARTICIPANT_IDENTIFICATION) {
             // Older sessions keep their saved step indices without showing the retired name fields.
             return new View(step.id(), Type.INFORMATION, "Teilnahme", List.of(), List.of(), null, null, null);
@@ -350,12 +361,14 @@ class SessionService {
         Player player = asset == null ? null : new Player("/api/study/media/" + opaque(session, asset), options.mediaMode(),
                 step.playback().autoplay(), step.playback().seek());
         Picture picture = step.image() == null ? null : new Picture("/api/study/image/" + step.image(), step.imageAlt());
-        Slide slide = step.slide() == null ? null : step.slide().forCondition(explanation);
-        return new View(step.id(), step.type(), step.title(), step.paragraphs(explanation), step.questions(), player, picture, slide);
+        Integer groupId = session == null ? null : session.groupId;
+        boolean explanation = session == null || session.explanationEnabled;
+        return new View(step.id(), step.type(), step.title(), step.paragraphs(groupId != null || explanation),
+                step.questions(), player, picture, step.presentation(groupId, explanation));
     }
 
     private Step currentStep(StudySession session) {
-        return data.snapshot(session.configurationId).forCondition(session.explanationEnabled).get(session.stepIndex);
+        return data.snapshot(session.configurationId).forGroup(session.groupId, session.explanationEnabled).get(session.stepIndex);
     }
 
     private StudySession session(String token, boolean lock) {

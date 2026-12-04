@@ -19,6 +19,7 @@ class StudySession {
     String identifier;
     boolean tokenRequired;
     String pendingParticipantId;
+    Integer groupId;
     @Enumerated(EnumType.STRING) Protocol.Status status;
     boolean explanationEnabled;
     boolean realMode;

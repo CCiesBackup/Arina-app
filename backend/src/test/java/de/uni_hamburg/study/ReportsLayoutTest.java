@@ -22,7 +22,7 @@ class ReportsLayoutTest {
         when(options.reportZone()).thenReturn(ZoneId.of("Europe/Berlin"));
         var time = Instant.parse("2026-12-02T09:00:00Z");
         var summary = new Summary(UUID.randomUUID(), 18, "STUDY_018", Protocol.Status.COMPLETED,
-                "WITH_EXPLANATION", true, "1.0.0", "1.0.0", "complete", "Danke", Protocol.Type.COMPLETION,
+                "GROUP_2", 2, true, "1.0.0", "1.0.0", "complete", "Danke", Protocol.Type.COMPLETION,
                 null, 108, 108, 100, time, time, time.plusSeconds(60), time.plusSeconds(3600), false, 87, null, List.of());
         String longAnswer = "Die Gebärde könnte etwas über einen Gegenstand erzählen. ".repeat(24)
                 + "\n" + "ÄÖÜ".repeat(90) + " Letztes Wort: Überraschung.";
@@ -34,7 +34,7 @@ class ReportsLayoutTest {
             var extract = new PDFTextStripper();
             extract.setStartPage(1);
             extract.setEndPage(1);
-            assertThat(extract.getText(document)).contains("Teilnehmer-ID", "STUDY_018").doesNotContain("Experimentelle Antworten");
+            assertThat(extract.getText(document)).contains("Teilnehmer-ID", "STUDY_018", "Gruppe 2").doesNotContain("Experimentelle Antworten");
             for (int page = 2; page <= document.getNumberOfPages(); page++) {
                 extract.setStartPage(page);
                 extract.setEndPage(page);

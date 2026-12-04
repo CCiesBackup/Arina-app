@@ -4,9 +4,9 @@ import { ActivatedRoute, Router, RouterLink, RouterLinkActive } from '@angular/r
 import { api, ApiError, message } from '../../shared/api';
 
 type Status = 'UNINITIALIZED' | 'IN_PROGRESS' | 'COMPLETED' | 'ABANDONED' | 'EXPIRED';
-type Condition = 'WITH_EXPLANATION' | 'WITHOUT_EXPLANATION';
+type GroupId = 1 | 2;
 export interface Summary {
-  id: string; number: number; participantId: string | null; status: Status; condition: Condition;
+  id: string; number: number; participantId: string | null; status: Status; groupId: GroupId | null;
   realMode: boolean; workflowVersion: string; questionnaireVersion: string; stepId: string; stepTitle: string; section: string;
   gesture: number | null; position: number; total: number; progress: number; createdAt: string; lastActivity: string;
   completedAt: string | null; expiresAt: string; connected: boolean; answers: number; videoState: string | null;
@@ -16,9 +16,9 @@ interface StudyEvent { id: string; stepId: string; type: string; clientAt: strin
 interface Response { stepId: string; questionId: string; question: string; answer: string; submittedAt: string }
 interface Gesture { number: number; meaning: string | null; answer: string | null; submittedAt: string | null }
 interface Detail { session: Summary; questionnaire: Response[]; examples: Response[]; gestures: Gesture[]; events: StudyEvent[] }
-interface Invitation { participantId: string; code: string; expiresAt: string }
+interface Invitation { participantId: string; groupId: GroupId; code: string; expiresAt: string }
 interface Settings {
-  explanationEnabled: boolean; realMode: boolean; workflowVersion: string; questionnaireVersion: string;
+  realMode: boolean; workflowVersion: string; questionnaireVersion: string;
   backend: boolean; database: boolean; reportZone: string; latestBackup: string | null;
 }
 interface Readiness {
@@ -54,13 +54,13 @@ function localDay(value: string) {
 }
 export function sessionLabel(session: Summary) { return session.participantId ?? `Sitzung ${session.number}`; }
 
-export function filterSessions(sessions: Summary[], query: string, status: string, condition: string, from: string, through: string,
+export function filterSessions(sessions: Summary[], query: string, status: string, group: string, from: string, through: string,
                                sort: string) {
   const search = query.trim().toLocaleLowerCase('de');
   return sessions.filter(s => {
     const day = localDay(s.createdAt);
     return (!search || sessionLabel(s).toLocaleLowerCase('de').includes(search))
-      && (!status || status === s.status) && (!condition || condition === s.condition)
+      && (!status || status === s.status) && (!group || group === String(s.groupId))
       && (!from || day >= from) && (!through || day <= through);
   }).sort((a, b) => {
     switch (sort) {
@@ -113,12 +113,13 @@ export class ConsolePage implements OnInit {
   readonly connection = signal<'live' | 'poll' | 'connecting'>('connecting');
   readonly filters = new FormGroup({
     query: new FormControl('', {nonNullable: true}), status: new FormControl('', {nonNullable: true}),
-    condition: new FormControl('', {nonNullable: true}), from: new FormControl('', {nonNullable: true}),
+    group: new FormControl('', {nonNullable: true}), from: new FormControl('', {nonNullable: true}),
     through: new FormControl('', {nonNullable: true}), sort: new FormControl('start', {nonNullable: true}),
   });
   readonly participantId = new FormControl('', {nonNullable: true, validators: [
     Validators.required, Validators.pattern(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/),
   ]});
+  readonly invitationGroup = new FormControl<GroupId | null>(null, Validators.required);
   readonly invitation = signal<Invitation | null>(null);
   readonly invitationFeedback = signal('');
   readonly excel = new FormControl(false, {nonNullable: true});
@@ -171,16 +172,19 @@ export class ConsolePage implements OnInit {
       this.invitation.set(null);
       this.invitationFeedback.set('');
       this.participantId.reset();
+      this.invitationGroup.reset();
     } catch (error) { this.handle(error); }
   }
 
   async issueInvitation() {
-    if (this.busy() || this.participantId.invalid) return;
+    const groupId = this.invitationGroup.value;
+    if (this.busy() || this.participantId.invalid || groupId === null) return;
     this.busy.set(true);
     this.invitationFeedback.set('');
     this.error.set('');
     try {
-      this.invitation.set(await api<Invitation>('/api/admin/invitations', 'POST', {participantId: this.participantId.value}));
+      this.invitation.set(await api<Invitation>('/api/admin/invitations', 'POST', {participantId: this.participantId.value, groupId}));
+      this.invitationGroup.reset();
     } catch (error) { this.handle(error); }
     finally { this.busy.set(false); }
   }
@@ -240,7 +244,7 @@ export class ConsolePage implements OnInit {
     try { await this.getReadiness(true); }
     finally { this.busy.set(false); }
   }
-  async changeSettings(change: { explanationEnabled?: boolean; realMode?: boolean; confirmed?: boolean }) {
+  async changeSettings(change: { realMode: boolean; confirmed: boolean }) {
     if (this.busy()) return;
     this.busy.set(true);
     this.error.set('');
@@ -291,14 +295,14 @@ export class ConsolePage implements OnInit {
   }
   table() {
     const f = this.filters.getRawValue();
-    return filterSessions(this.sessions(), f.query, f.status, f.condition, f.from, f.through, f.sort);
+    return filterSessions(this.sessions(), f.query, f.status, f.group, f.from, f.through, f.sort);
   }
   date(value: string | null) {
     return value ? new Intl.DateTimeFormat('de-DE', {dateStyle: 'medium', timeStyle: 'short'}).format(new Date(value)) : '—';
   }
-  condition(value: Condition) { return value === 'WITH_EXPLANATION' ? 'Mit Erklärung' : 'Ohne Erklärung'; }
+  groupLabel(groupId: GroupId | null) { return groupId == null ? '—' : `Gruppe ${groupId}`; }
   countStatus(value: Status) { return this.sessions().filter(s => s.status === value).length; }
-  countCondition(value: Condition) { return this.sessions().filter(s => s.condition === value).length; }
+  countGroup(groupId: GroupId) { return this.sessions().filter(s => s.groupId === groupId).length; }
   private handle(error: unknown) {
     if (error instanceof ApiError && error.status === 401) {
       this.authorized.set(false);

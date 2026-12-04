@@ -6,7 +6,6 @@ import jakarta.persistence.*;
 @Table(name = "study_settings")
 class StudySettings {
     @Id Integer id;
-    boolean explanationEnabled;
     boolean realMode;
 
     protected StudySettings() {}

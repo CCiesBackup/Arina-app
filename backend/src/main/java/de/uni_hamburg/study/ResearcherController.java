@@ -14,7 +14,7 @@ class ResearcherController {
     private final LiveUpdates live;
     private final StudyAccess access;
     record Confirmation(String confirmation) {}
-    record InvitationRequest(String participantId) {}
+    record InvitationRequest(String participantId, Integer groupId) {}
 
     ResearcherController(ResearchData research, Reports reports, LiveUpdates live, StudyAccess access) {
         this.research = research;
@@ -25,7 +25,7 @@ class ResearcherController {
 
     @PostMapping("/invitations")
     ResponseEntity<StudyAccess.Invitation> issue(@RequestBody InvitationRequest request) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(access.issue(request.participantId()));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(access.issue(request.participantId(), request.groupId()));
     }
 
     @GetMapping("/sessions")

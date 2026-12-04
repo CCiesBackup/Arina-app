@@ -8,8 +8,8 @@ const next = (page: Page) => page.getByRole('button', {name: 'Weiter', exact: tr
 const testPass = 'synthetische Eingabe';
 const unique = () => randomBytes(32).toString('hex');
 const trialCount = 87;
-const totalWithExplanation = 108;
-const totalWithoutExplanation = 98;
+const groupOneTotal = 108;
+const groupTwoTotal = 109;
 
 async function login(request: APIRequestContext) {
   const response = await request.post(admin + '/api/admin/login', {headers, data: credentials});
@@ -20,13 +20,15 @@ async function current(page: Page) {
   const response = await page.request.get('/api/study/session');
   expect(response.ok()).toBeTruthy();
   return await response.json() as {step: {id: string; type: string; video?: {url: string}}; revision: number;
-    status: string; position: number; draft: Record<string, string>};
+    status: string; position: number; groupId: number | null; draft: Record<string, string>};
 }
 
-async function invite(researcher: APIRequestContext, participantId: string) {
-  const response = await researcher.post(admin + '/api/admin/invitations', {headers, data: {participantId}});
+async function invite(researcher: APIRequestContext, participantId: string, groupId: 1 | 2 = 1) {
+  const response = await researcher.post(admin + '/api/admin/invitations', {headers, data: {participantId, groupId}});
   expect(response.ok()).toBeTruthy();
-  return (await response.json()).code as string;
+  const invitation = await response.json();
+  expect(invitation.groupId).toBe(groupId);
+  return invitation.code as string;
 }
 
 async function acceptCode(page: Page, code: string) {
@@ -79,9 +81,12 @@ test('Creates and copies a code in the overview and activates on slide 3', async
     await expect(createCode).toBeDisabled();
     const participantId = `Copy_${unique().slice(0, 10)}`;
     await idInput.fill(participantId);
+    await expect(createCode).toBeDisabled();
+    await control.getByLabel('Gruppe', {exact: true}).selectOption({label: 'Gruppe 2'});
     await createCode.click();
     const display = control.getByLabel(`Teilnahme-Code für ${participantId}`);
     await expect(display).toHaveValue(/^\d{6}$/);
+    await expect(createCode).toBeDisabled();
     await control.getByRole('button', {name: 'Code kopieren'}).click();
     await expect(control.getByRole('status')).toContainText('Code wurde kopiert.');
     const code = await control.evaluate(() => sessionStorage.getItem('test-copied-code')!);
@@ -91,8 +96,8 @@ test('Creates and copies a code in the overview and activates on slide 3', async
     await page.goto('/');
     await next(page).click();
     const input = page.getByLabel('Teilnahme-Code', {exact: true});
-    await expect(input).toBeVisible();
-    expect(await current(page)).toMatchObject({status: 'UNINITIALIZED', position: 2});
+    await expect(input).toBeVisible({timeout: 45_000});
+    expect(await current(page)).toMatchObject({status: 'UNINITIALIZED', position: 2, groupId: null});
     await input.fill('01X');
     await expect(input).toHaveValue('01');
     await expect(next(page)).toBeDisabled();
@@ -101,14 +106,15 @@ test('Creates and copies a code in the overview and activates on slide 3', async
     await page.screenshot({path: 'test-results/study-code-mobile.png'});
     await next(page).click();
     await expect(page.getByRole('heading', {name: 'Willkommen'})).toBeVisible();
-    expect(await current(page)).toMatchObject({status: 'UNINITIALIZED', position: 3});
+    expect(await current(page)).toMatchObject({status: 'UNINITIALIZED', position: 3, groupId: 2});
     await page.reload();
     await expect(page.getByRole('heading', {name: 'Willkommen'})).toBeVisible();
     await proceed(page);
-    expect(await current(page)).toMatchObject({status: 'IN_PROGRESS', position: 4});
+    expect(await current(page)).toMatchObject({status: 'IN_PROGRESS', position: 4, groupId: 2});
     await control.getByRole('link', {name: 'Sitzungen', exact: true}).click();
     await control.getByRole('searchbox').fill(participantId);
-    await expect(control.getByRole('link', {name: participantId})).toBeVisible();
+    await control.getByRole('link', {name: participantId}).click();
+    await expect(control.getByText('Gruppe 2', {exact: true})).toBeVisible();
   } finally { await control.close(); }
 });
 
@@ -127,27 +133,37 @@ test('Shows the expired access page and lets the participant start again', async
   await expect(page.getByLabel('Teilnahme-Code', {exact: true})).toHaveValue('');
 });
 
-for (const explanation of [true, false]) {
-  test('Completes all trials ' + (explanation ? 'with' : 'without') + ' the explanation', async ({page, playwright}) => {
+for (const groupId of [1, 2] as const) {
+  test('Completes all trials for Gruppe ' + groupId, async ({page, playwright}) => {
     const researcher = await playwright.request.newContext();
     try {
       await login(researcher);
       const participantId = `Walkthrough-${unique().slice(0, 10)}`;
-      const settings = await researcher.patch(admin + '/api/admin/settings', {headers, data: {explanationEnabled: explanation}});
-      expect(settings.ok()).toBeTruthy();
       await page.goto('/');
       await expect(next(page)).toBeVisible();
       await expect(page.locator('.study-card')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-      if (explanation) await page.screenshot({path: 'test-results/study-desktop.png'});
-      await acceptCode(page, await invite(researcher, participantId));
-      let sawExplanation = false;
+      if (groupId === 1) await page.screenshot({path: 'test-results/study-desktop.png'});
+      await acceptCode(page, await invite(researcher, participantId, groupId));
+      expect((await current(page)).groupId).toBe(groupId);
+      const introductions: string[] = [];
       let trials = 0;
-      const total = explanation ? totalWithExplanation : totalWithoutExplanation;
+      const total = groupId === 1 ? groupOneTotal : groupTwoTotal;
       for (let i = 0; i < total; i++) {
         const {step} = await current(page);
         expect(JSON.stringify(step)).not.toMatch(/gesture_meaning|development\.mp4|"meaning"|"assets"/i);
         if (step.type === 'COMPLETION') break;
-        if (step.type === 'EXPLANATION') sawExplanation = true;
+        if (step.type === 'EXPLANATION') {
+          introductions.push(step.id);
+          if (step.id === 'group-2-intro-3') {
+            await expect(page.getByRole('img', {name: /Fragebogen mit Stift/})).toBeVisible();
+            await page.screenshot({path: 'test-results/group-2-introduction.png'});
+            const desktop = page.viewportSize()!;
+            await page.setViewportSize({width: 390, height: 844});
+            await expect(page.getByRole('img', {name: /Fragebogen mit Stift/})).toBeInViewport();
+            await page.screenshot({path: 'test-results/group-2-introduction-mobile.png'});
+            await page.setViewportSize(desktop);
+          }
+        }
         if (step.type === 'QUESTIONNAIRE') await questionnaire(page);
         if (step.type.endsWith('_QUESTION')) {
           await page.getByLabel('Antwort:').fill(testPass);
@@ -157,43 +173,48 @@ for (const explanation of [true, false]) {
         await proceed(page);
       }
       await expect(page.getByRole('heading', {name: 'Vielen Dank für Ihre Teilnahme!'})).toBeVisible();
-      expect(sawExplanation).toBe(explanation);
+      expect(introductions).toEqual(groupId === 1
+        ? Array.from({length: 10}, (_, i) => `explanation-${i + 5}`)
+        : Array.from({length: 11}, (_, i) => `group-2-intro-${i + 1}`));
       expect(trials).toBe(trialCount);
       const sessions = await (await researcher.get(admin + '/api/admin/sessions')).json();
       const session = sessions.find((row: {participantId: string}) => row.participantId === participantId);
       expect(session.status).toBe('COMPLETED');
-      expect(session.condition).toBe(explanation ? 'WITH_EXPLANATION' : 'WITHOUT_EXPLANATION');
+      expect(session.groupId).toBe(groupId);
       const csv = await researcher.get(admin + '/api/admin/sessions/' + session.id + '/answers.csv');
       const [header, firstAnswer] = (await csv.text()).split('\r\n');
-      expect(header).toBe('"participant_id","gesture_number","gesture_meaning","participant_answer"');
-      expect(firstAnswer).toContain(`"${participantId}","1",`);
+      expect(header).toBe('"participant_id","group_id","gesture_number","gesture_meaning","participant_answer"');
+      expect(firstAnswer).toContain(`"${participantId}","${groupId}","1",`);
       expect(firstAnswer).toContain(`,"${testPass}"`);
       const questionnaireCsv = await researcher.get(admin + '/api/admin/sessions/' + session.id + '/participants.csv');
       const questionnaireExport = await questionnaireCsv.text();
+      expect(questionnaireExport).toContain(`"${participantId}","${groupId}",`);
       expect(questionnaireExport).toContain('Sprachwissenschaft');
       expect(questionnaireExport).toContain('31 - 45 Jahre');
       const pdf = await researcher.get(admin + '/api/admin/sessions/' + session.id + '/report.pdf');
       expect((await pdf.body()).subarray(0, 4).toString()).toBe('%PDF');
-      if (explanation) await test.info().attach('sample-report', {body: await pdf.body(), contentType: 'application/pdf'});
+      if (groupId === 1) await test.info().attach('sample-report', {body: await pdf.body(), contentType: 'application/pdf'});
     } finally { await researcher.dispose(); }
   });
 }
 
-test('Recovers on mobile after an interrupted response and snapshots the condition', async ({page, playwright}) => {
+test('Recovers on mobile after an interrupted response and keeps the assigned group', async ({page, playwright}) => {
   const researcher = await playwright.request.newContext();
   try {
     await login(researcher);
-    await researcher.patch(admin + '/api/admin/settings', {headers, data: {explanationEnabled: true}});
     await page.setViewportSize({width: 390, height: 844});
     await page.goto('/');
     await expect(next(page)).toBeVisible();
     await page.screenshot({path: 'test-results/study-mobile.png'});
     await acceptCode(page, await invite(researcher, `Mobile-${unique().slice(0, 10)}`));
     const before = await current(page);
-    await researcher.patch(admin + '/api/admin/settings', {headers, data: {explanationEnabled: false}});
     const fresh = await playwright.request.newContext({baseURL: test.info().project.use.baseURL});
     const newSession = await fresh.post('/api/study/sessions', {headers, data: {startKey: unique()}});
-    expect((await newSession.json()).total).toBe(totalWithoutExplanation);
+    expect((await newSession.json()).groupId).toBeNull();
+    const otherCode = await invite(researcher, `MobileGroup2-${unique().slice(0, 10)}`, 2);
+    const otherGroup = await fresh.post('/api/study/session/access', {headers, data: {code: otherCode, revision: 0}});
+    expect(otherGroup.ok()).toBeTruthy();
+    expect(await otherGroup.json()).toMatchObject({total: groupTwoTotal, groupId: 2});
     await fresh.dispose();
 
     await page.route('**/api/study/session/advance', async route => {
@@ -223,16 +244,16 @@ test('Restricts the public proxy and retries a failed video without advancing', 
   const researcher = await playwright.request.newContext();
   try {
     await login(researcher);
-    await researcher.patch(admin + '/api/admin/settings', {headers, data: {explanationEnabled: false}});
     const mode = await researcher.patch(admin + '/api/admin/settings', {headers, data: {realMode: true, confirmed: false}});
     expect(mode.status()).toBe(400);
     const denied = await page.request.get('/api/admin/sessions');
     expect(denied.status()).toBe(404);
     await page.goto('/');
-    await acceptCode(page, await invite(researcher, `Retry-${unique().slice(0, 10)}`));
+    await acceptCode(page, await invite(researcher, `Retry-${unique().slice(0, 10)}`, 2));
     for (let i = 0; i < 3; i++) await proceed(page);
     await questionnaire(page);
     await proceed(page);
+    for (let i = 0; i < 11; i++) await proceed(page);
     await page.route('**/api/study/media/*', route => route.abort('failed'), {times: 1});
     await proceed(page);
     await expect(page.getByText('Das Video konnte nicht geladen werden.')).toBeVisible();
@@ -284,7 +305,6 @@ test('Presents the introduction and illustrated explanations on desktop and mobi
   const researcher = await playwright.request.newContext();
   try {
     await login(researcher);
-    await researcher.patch(admin + '/api/admin/settings', {headers, data: {explanationEnabled: true}});
     await page.setViewportSize({width: 1280, height: 800});
     await page.goto('/');
     await acceptCode(page, await invite(researcher, `Slides-${unique().slice(0, 10)}`));
@@ -340,7 +360,7 @@ test('Presents the introduction and illustrated explanations on desktop and mobi
     expect((await answer.boundingBox())!.x).toBeGreaterThan((await video.boundingBox())!.x);
     await page.screenshot({path: 'test-results/slide-trial-desktop.png', animations: 'disabled'});
 
-    await jump(totalWithExplanation);
+    await jump(groupOneTotal);
     await expect(page.getByRole('heading', {name: 'Vielen Dank für Ihre Teilnahme!'})).toBeVisible();
     const closingItems = page.locator('.slide-copy ul > li');
     await expect(closingItems).toHaveText([
@@ -350,12 +370,11 @@ test('Presents the introduction and illustrated explanations on desktop and mobi
     ]);
     await expect(closingItems.nth(1).locator('strong')).toHaveText('15 € Aufwandsentschädigung');
 
-    await researcher.patch(admin + '/api/admin/settings', {headers, data: {explanationEnabled: false}});
     const fresh = await playwright.request.newContext({baseURL: test.info().project.use.baseURL});
     try {
       const response = await fresh.post('/api/study/sessions', {headers, data: {startKey: unique()}});
       expect(response.ok()).toBeTruthy();
-      const code = await invite(researcher, `Comparison-${unique().slice(0, 10)}`);
+      const code = await invite(researcher, `Comparison-${unique().slice(0, 10)}`, 2);
       const claim = await fresh.post('/api/study/session/access', {headers, data: {code, revision: 0}});
       expect(claim.ok()).toBeTruthy();
       const consent = await claim.json();
@@ -366,8 +385,8 @@ test('Presents the introduction and illustrated explanations on desktop and mobi
       const jump = await fresh.post('/api/study/session/jump', {headers, data: {revision: active.revision, position: 5}});
       expect(jump.ok()).toBeTruthy();
       const blocks = (await jump.json()).step.slide.blocks;
-      expect(blocks[0].items).toHaveLength(5);
-      expect(blocks[0].items.join(' ')).not.toContain('Einführung zum Thema');
+      expect(blocks[0].items).toHaveLength(6);
+      expect(blocks[0].items[2]).toContain('wissenschaftliche Datenerhebung');
     } finally { await fresh.dispose(); }
   } finally { await researcher.dispose(); }
 });
@@ -376,7 +395,6 @@ test('Compact branding, rehearsal navigation, one-step correction and one-shot v
   const researcher = await playwright.request.newContext();
   try {
     await login(researcher);
-    await researcher.patch(admin + '/api/admin/settings', {headers, data: {explanationEnabled: false}});
     await page.setViewportSize({width: 320, height: 700});
     await page.goto('/');
     const openConsole = page.getByRole('button', {name: 'Studienkonsole öffnen'});
@@ -412,7 +430,7 @@ test('Compact branding, rehearsal navigation, one-step correction and one-shot v
     await acceptCode(page, await invite(researcher, `Compact-${unique().slice(0, 10)}`));
     await proceed(page);
     await command('jump 6');
-    await expect(page.getByText(`Schritt 6 von ${totalWithoutExplanation}`)).toBeVisible();
+    await expect(page.getByText(`Schritt 6 von ${groupOneTotal}`)).toBeVisible();
     const body = page.locator('.step-body');
     await body.evaluate(region => { region.scrollTop = region.scrollHeight; });
     expect(await body.evaluate(region => region.scrollTop)).toBeGreaterThan(0);
@@ -429,8 +447,8 @@ test('Compact branding, rehearsal navigation, one-step correction and one-shot v
     const stage = page.locator('.player-stage');
     let waitingHeight = 0;
     try {
-      await command('jump 19');
-      await expect(page.getByText(`Schritt 19 von ${totalWithoutExplanation}`)).toBeVisible();
+      await command('jump 21');
+      await expect(page.getByText(`Schritt 21 von ${groupOneTotal}`)).toBeVisible();
       await expect(stage.getByRole('status')).toContainText('Das nächste Video wird geladen');
       await expect.poll(() => body.evaluate(region => region.scrollTop)).toBe(0);
       expect(await page.evaluate(() => window.scrollY)).toBe(0);
@@ -474,11 +492,11 @@ test('Compact branding, rehearsal navigation, one-step correction and one-shot v
       const session = controlPage.locator('.overview-grid .active');
       await expect(session.getByRole('heading', {name: 'Aktuelle Sitzung'})).toBeVisible();
 
-      await command(`jump ${totalWithoutExplanation}`);
+      await command(`jump ${groupOneTotal}`);
       await expect(page.getByRole('heading', {name: 'Vielen Dank für Ihre Teilnahme!'})).toBeVisible();
       await expect(session.getByRole('heading', {name: 'Studie abgeschlossen'})).toBeVisible();
       await expect(session.getByRole('progressbar')).toHaveAttribute('value', '100');
-      await expect(session.getByText(`Schritt ${totalWithoutExplanation} von ${totalWithoutExplanation}`, {exact: false})).toBeVisible();
+      await expect(session.getByText(`Schritt ${groupOneTotal} von ${groupOneTotal}`, {exact: false})).toBeVisible();
       await controlPage.screenshot({path: 'test-results/study-completed-dashboard.png', animations: 'disabled'});
     } finally { await controlPage.close(); }
     await command('reset');

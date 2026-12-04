@@ -33,12 +33,21 @@
             <div class="inline">
               <input id="participant-id" [formControl]="participantId" type="text" autocomplete="off" spellcheck="false"
                 aria-describedby="participant-id-help" [readOnly]="busy()" [attr.aria-invalid]="participantId.dirty && participantId.invalid ? true : null">
-              <button type="submit" [disabled]="busy() || participantId.invalid">Code erstellen</button>
+              <div class="invitation-group">
+                <label for="invitation-group">Gruppe</label>
+                <select id="invitation-group" [formControl]="invitationGroup" required>
+                  <option [ngValue]="null" disabled>Gruppe auswählen</option>
+                  <option [ngValue]="1">Gruppe 1</option>
+                  <option [ngValue]="2">Gruppe 2</option>
+                </select>
+              </div>
+              <button type="submit" [disabled]="busy() || participantId.invalid || invitationGroup.invalid">Code erstellen</button>
             </div>
           </form>
           @if (invitation(); as invite) {
             <div class="invitation-result">
               <label for="issued-code">Teilnahme-Code für {{ invite.participantId }}</label>
+              <p class="muted">{{ groupLabel(invite.groupId) }}</p>
               <div class="inline">
                 <input #issuedCode id="issued-code" class="issued-code" [value]="invite.code" readonly (focus)="issuedCode.select()">
                 <button type="button" class="secondary" (click)="copyInvitation(issuedCode)">Code kopieren</button>
@@ -54,7 +63,7 @@
               <h2>{{ s.status === 'COMPLETED' ? 'Studie abgeschlossen' : 'Aktuelle Sitzung' }}</h2>
               <a class="session-link" [routerLink]="['/sitzungen', s.id]">{{ sessionLabel(s) }}</a>
               <div class="tags">
-                <span>{{ condition(s.condition) }}</span>
+                @if (s.groupId) { <span>{{ groupLabel(s.groupId) }}</span> }
                 @if (s.status !== 'COMPLETED') {
                   <span>{{ s.connected ? 'Teilnehmende Person verbunden' : 'Zuletzt ohne Verbindung' }}</span>
                 }
@@ -88,7 +97,6 @@
             @if (settings(); as config) {
               <dl class="facts">
                 <div><dt>Modus</dt><dd>{{ config.realMode ? 'Studienmodus' : 'Entwicklungsmodus' }}</dd></div>
-                <div><dt>Gebärdenerklärung</dt><dd>{{ config.explanationEnabled ? 'Aktiv' : 'Deaktiviert' }}</dd></div>
                 <div><dt>Anwendung</dt><dd>{{ config.backend ? 'Erreichbar' : 'Unterbrochen' }}</dd></div>
                 <div><dt>Datenbank</dt><dd>{{ config.database ? 'Erreichbar' : 'Unterbrochen' }}</dd></div>
                 @if (readiness(); as media) {
@@ -106,8 +114,8 @@
             <div><dt>Gesamt</dt><dd>{{ sessions().length }}</dd></div>
             <div><dt>Aktiv</dt><dd>{{ active().length }}</dd></div>
             @for (key of statusKeys; track key) { <div><dt>{{ statuses[key] }}</dt><dd>{{ countStatus(key) }}</dd></div> }
-            <div><dt>Mit Erklärung</dt><dd>{{ countCondition('WITH_EXPLANATION') }}</dd></div>
-            <div><dt>Ohne Erklärung</dt><dd>{{ countCondition('WITHOUT_EXPLANATION') }}</dd></div>
+            <div><dt>Gruppe 1</dt><dd>{{ countGroup(1) }}</dd></div>
+            <div><dt>Gruppe 2</dt><dd>{{ countGroup(2) }}</dd></div>
           </dl>
         </section>
       }
@@ -120,8 +128,9 @@
             <label>Status<select formControlName="status"><option value="">Alle</option>
               @for (key of statusKeys; track key) { <option [value]="key">{{ statuses[key] }}</option> }
             </select></label>
-            <label>Versuchsbedingung<select formControlName="condition">
-              <option value="">Alle</option><option value="WITH_EXPLANATION">Mit Erklärung</option><option value="WITHOUT_EXPLANATION">Ohne Erklärung</option>
+            <label>Gruppe<select formControlName="group">
+              <option value="">Alle</option><option value="1">Gruppe 1</option><option value="2">Gruppe 2</option>
+              <option value="null">Ohne Gruppenzuordnung</option>
             </select></label>
             <label>Beginn ab<input type="date" formControlName="from"></label>
             <label>Beginn bis<input type="date" formControlName="through"></label>
@@ -132,11 +141,11 @@
           </div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Teilnehmer-ID</th><th>Status</th><th>Bedingung</th><th>Beginn</th><th>Abschluss</th><th>Fortschritt</th><th>Antworten</th><th>Export</th></tr></thead>
+              <thead><tr><th>Teilnehmer-ID</th><th>Status</th><th>Gruppe</th><th>Beginn</th><th>Abschluss</th><th>Fortschritt</th><th>Antworten</th><th>Export</th></tr></thead>
               <tbody>
                 @for (s of table(); track s.id) {
                   <tr><td><a [routerLink]="['/sitzungen',s.id]">{{ sessionLabel(s) }}</a></td>
-                    <td>{{ statuses[s.status] }}</td><td>{{ condition(s.condition) }}</td><td>{{ date(s.createdAt) }}</td>
+                    <td>{{ statuses[s.status] }}</td><td>{{ groupLabel(s.groupId) }}</td><td>{{ date(s.createdAt) }}</td>
                     <td>{{ date(s.completedAt) }}</td><td>{{ s.progress }} %</td><td>{{ s.answers }}</td>
                     <td>@if (s.participantId) {
                       <div class="inline"><button class="secondary compact" (click)="download('sessions/' + s.id + '/report.pdf')" [attr.aria-label]="'PDF für ' + s.participantId">PDF</button>
@@ -167,7 +176,7 @@
               <dl class="facts">
                 <div><dt>Teilnehmer-ID</dt><dd>{{ d.session.participantId || '—' }}</dd></div>
                 <div><dt>Status</dt><dd>{{ statuses[d.session.status] }}</dd></div>
-                <div><dt>Versuchsbedingung</dt><dd>{{ condition(d.session.condition) }}</dd></div>
+                <div><dt>Gruppe</dt><dd>{{ groupLabel(d.session.groupId) }}</dd></div>
                 <div><dt>Modus</dt><dd>{{ d.session.realMode ? 'Studienmodus' : 'Entwicklungsmodus' }}</dd></div>
                 <div><dt>Fortschritt</dt><dd>{{ d.session.position }} / {{ d.session.total }} · {{ d.session.progress }} %</dd></div>
                 <div><dt>Beginn</dt><dd>{{ date(d.session.createdAt) }}</dd></div>
@@ -242,10 +251,7 @@
         <h1>Studieneinstellungen</h1>
         @if (settings(); as config) {
           <section class="panel">
-            <h2>Versuchsbedingung</h2>
-            <label class="inline"><input type="checkbox" [checked]="config.explanationEnabled" [disabled]="busy()"
-              (change)="changeSettings({explanationEnabled: $any($event.target).checked})">Gebärdenerklärung anzeigen</label>
-            <p class="muted">Die Einstellung gilt für neu begonnene Sitzungen.</p>
+            <h2>Betrieb</h2>
             <dl class="facts">
               <div><dt>Ablaufversion</dt><dd>{{ config.workflowVersion }}</dd></div>
               <div><dt>Fragebogenversion</dt><dd>{{ config.questionnaireVersion }}</dd></div>

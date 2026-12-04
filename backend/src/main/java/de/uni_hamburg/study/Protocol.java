@@ -12,6 +12,8 @@ final class Protocol {
         EXAMPLE_VIDEO, EXAMPLE_QUESTION, STUDY_VIDEO, STUDY_QUESTION, COMPLETION }
     enum Field { TEXT, MULTILINE, NUMBER, SINGLE_CHOICE, MULTIPLE_CHOICE, DROPDOWN }
     enum Status { UNINITIALIZED, IN_PROGRESS, COMPLETED, ABANDONED, EXPIRED }
+    static final String GROUP_ONE_INTRO = "explanationEnabled";
+    static final String GROUP_TWO_INTRO = "group2";
 
     record Question(String id, String label, Field type, boolean required, Integer min, Integer max,
                     Integer maxLength, List<String> options) {
@@ -50,14 +52,27 @@ final class Protocol {
 
     record Step(String id, Type type, String title, Integer sourceSlide, List<String> content,
                 String condition, Integer explanationOnlyParagraph, String questionnaireId, String videoId,
-                Playback playback, String image, String imageAlt, List<Question> questions, Slide slide) {
+                Playback playback, String image, String imageAlt, List<Question> questions, Slide slide, Slide group2Slide) {
         Step {
             content = content == null ? List.of() : List.copyOf(content);
             questions = questions == null ? List.of() : List.copyOf(questions);
         }
         Step withQuestions(List<Question> definitions) {
             return new Step(id, type, title, sourceSlide, content, condition, explanationOnlyParagraph,
-                    questionnaireId, videoId, playback, image, imageAlt, definitions, slide);
+                    questionnaireId, videoId, playback, image, imageAlt, definitions, slide, group2Slide);
+        }
+        boolean included(Integer groupId, boolean legacyExplanation) {
+            if (condition == null) return true;
+            boolean groupTwo = Integer.valueOf(2).equals(groupId);
+            return switch (condition) {
+                case GROUP_ONE_INTRO -> groupId == null ? legacyExplanation : !groupTwo;
+                case GROUP_TWO_INTRO -> groupTwo;
+                default -> false;
+            };
+        }
+        Slide presentation(Integer groupId, boolean legacyExplanation) {
+            Slide selected = Integer.valueOf(2).equals(groupId) && group2Slide != null ? group2Slide : slide;
+            return selected == null ? null : selected.forCondition(groupId != null || legacyExplanation);
         }
         List<String> paragraphs(boolean explanation) {
             var paragraphs = new ArrayList<>(content);
@@ -79,8 +94,8 @@ final class Protocol {
                  String digest, boolean placeholder) {}
     record Snapshot(String workflowVersion, String questionnaireVersion, String manifestVersion,
                     List<Step> steps, Map<String, Asset> assets, Map<String, String> illustrations) {
-        List<Step> forCondition(boolean explanation) {
-            return steps.stream().filter(s -> explanation || s.condition() == null).toList();
+        List<Step> forGroup(Integer groupId, boolean legacyExplanation) {
+            return steps.stream().filter(s -> s.included(groupId, legacyExplanation)).toList();
         }
     }
 
@@ -90,7 +105,7 @@ final class Protocol {
     record View(String id, Type type, String title, List<String> content, List<Question> questions,
                 Player video, Picture illustration, Slide slide) {}
     record State(Status status, int revision, int draftSequence, int position, int total, Instant expiresAt,
-                 View step, Map<String, JsonNode> draft, boolean canBack) {}
+                 View step, Map<String, JsonNode> draft, boolean canBack, Integer groupId) {}
     record Welcome(View step, int total) {}
     record Create(String startKey) {}
     record AccessCode(int revision, String code) {}
