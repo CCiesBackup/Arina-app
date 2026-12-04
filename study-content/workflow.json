@@ -439,6 +439,10 @@
             ]
           },
           {
+            "kind": "TEXT",
+            "text": "Alle Gebärden, die Sie sehen, sind Substantive."
+          },
+          {
             "kind": "NOTE",
             "text": "Antworten Sie möglichst spontan und überlegen Sie nicht zu lange."
           },
@@ -2255,12 +2259,11 @@
       "slide": {
         "blocks": [
           {
-            "kind": "TEXT",
-            "text": "Falls Sie Fragen zur Studie haben, können Sie diese jetzt gerne stellen."
-          },
-          {
-            "kind": "NOTE",
-            "text": "Bitte füllen Sie das Formular für die Aufwandsentschädigung in Höhe von 15 € vollständig aus und unterschreiben Sie es handschriftlich. Senden Sie es zusammen mit der unterschriebenen Einverständniserklärung per E-Mail an arina.poluyanskaya@studium.uni-hamburg.de."
+            "kind": "BULLETS",
+            "items": [
+              "Falls Sie Fragen zur Studie haben, können Sie diese jetzt gerne stellen.",
+              "Bitte denken Sie daran, das Formular für die **15 € Aufwandsentschädigung** vollständig auszufüllen, zu unterschreiben und mit einer separaten Info zu Ihren Kontodaten an arina.poluyanskaya@studium.uni-hamburg.de zu schicken."
+            ]
           }
         ]
       }
