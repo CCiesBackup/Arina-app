@@ -3,7 +3,7 @@ import {
 } from '@angular/core';
 import { FormControl, FormRecord, ReactiveFormsModule, ValidatorFn } from '@angular/forms';
 import { NgTemplateOutlet } from '@angular/common';
-import { debounceTime } from 'rxjs';
+import { debounceTime, tap } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { api, ApiError, message } from '../../shared/api';
 import { Brand } from '../../shared/brand';
@@ -18,6 +18,7 @@ export interface Question {
   max: number | null;
   maxLength: number | null;
   options: string[];
+  visibleWhen?: { questionId: string; option: string } | null;
 }
 interface SlideBlock {
   kind: 'LEAD' | 'TEXT' | 'BULLETS' | 'STEPS' | 'NOTE';
@@ -131,7 +132,9 @@ export class StudyPage implements OnInit, AfterViewInit {
   private draining = false;
 
   ngOnInit() {
-    this.form.valueChanges.pipe(debounceTime(500), takeUntilDestroyed(this.destroy)).subscribe(() => {
+    this.form.valueChanges.pipe(
+      tap(() => this.syncConditionalQuestions()), debounceTime(500), takeUntilDestroyed(this.destroy),
+    ).subscribe(() => {
       if (this.form.dirty && !this.pending()) void this.autosave();
     });
     this.heartbeat = setInterval(() => {
@@ -344,6 +347,7 @@ export class StudyPage implements OnInit, AfterViewInit {
     Object.keys(this.form.controls).forEach(id => this.form.removeControl(id, { emitEvent: false }));
     state.step.questions.forEach(q => this.form.addControl(q.id, new FormControl<Value>(state.draft[q.id] ?? null, validateValue(q)),
       { emitEvent: false }));
+    this.syncConditionalQuestions();
     this.form.markAsPristine();
     this.form.markAsUntouched();
     this.pictureReady.set(!state.step.illustration);
@@ -356,9 +360,23 @@ export class StudyPage implements OnInit, AfterViewInit {
     this.focus();
   }
 
+  private syncConditionalQuestions() {
+    for (const question of this.view()?.questions ?? []) {
+      const condition = question.visibleWhen;
+      if (!condition) continue;
+      const control = this.form.controls[question.id];
+      if (this.form.controls[condition.questionId].value === condition.option) {
+        if (control.disabled) control.enable({ emitEvent: false });
+      } else if (control.enabled) {
+        control.reset(null, { emitEvent: false });
+        control.disable({ emitEvent: false });
+      }
+    }
+  }
+
   private change() {
     const state = this.state()!;
-    return { stepId: state.step.id, revision: state.revision, draftSequence: ++this.draftSequence, answers: this.form.getRawValue() };
+    return { stepId: state.step.id, revision: state.revision, draftSequence: ++this.draftSequence, answers: this.form.value };
   }
 
   private async autosave() {

@@ -14,6 +14,11 @@ final class Answers {
         var ids = step.questions().stream().map(Question::id).toList();
         if (!ids.containsAll(input.keySet())) throw StudyError.invalid("Die Antworten gehören nicht zu diesem Schritt.");
         for (Question question : step.questions()) {
+            var condition = question.visibleWhen();
+            if (condition != null) {
+                JsonNode parent = normalized.get(condition.questionId());
+                if (parent == null || !condition.option().equals(parent.asText())) continue;
+            }
             JsonNode value = input.get(question.id());
             if (value == null || value.isNull() || (value.isTextual() && value.asText().isBlank())
                     || (value.isArray() && value.isEmpty())) {

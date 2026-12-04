@@ -240,6 +240,62 @@ test('Recovers on mobile after an interrupted response and keeps the assigned gr
   } finally { await researcher.dispose(); }
 });
 
+test('Saves the two education follow-ups and removes one when the choice is corrected', async ({page, playwright}) => {
+  const researcher = await playwright.request.newContext();
+  try {
+    await login(researcher);
+    const participantId = `Education-${unique().slice(0, 10)}`;
+    await page.goto('/');
+    await acceptCode(page, await invite(researcher, participantId));
+    for (let i = 0; i < 3; i++) await proceed(page);
+    await questionnaire(page);
+
+    const degree = page.getByRole('group', {name: /Was ist Ihr höchster Bildungsabschluss/});
+    const education = page.getByRole('group', {name: /Was ist Ihr aktueller Bildungsstatus/});
+    const degreeDetail = page.getByLabel(/Bitte geben Sie Ihren höchsten Bildungsabschluss an/);
+    const educationDetail = page.getByLabel(/Bitte beschreiben Sie Ihren aktuellen Bildungsstatus/);
+    await expect(degreeDetail).toHaveCount(0);
+    await expect(educationDetail).toHaveCount(0);
+    await degree.getByRole('radio', {name: 'Sonstiges'}).check();
+    await expect(degreeDetail).toBeVisible();
+    await expect(educationDetail).toHaveCount(0);
+    await next(page).click();
+    await expect(degreeDetail).toBeFocused();
+    await degreeDetail.fill('Fachwirtin');
+    await education.getByRole('radio', {name: 'Sonstiges'}).check();
+    await educationDetail.fill('Berufsbegleitende Weiterbildung');
+    await expect.poll(async () => (await current(page)).draft).toMatchObject({
+      'highest-degree-other': 'Fachwirtin', 'education-other': 'Berufsbegleitende Weiterbildung',
+    });
+    await page.reload();
+    await expect(degreeDetail).toHaveValue('Fachwirtin');
+    await expect(educationDetail).toHaveValue('Berufsbegleitende Weiterbildung');
+    await proceed(page);
+
+    const sessions = await (await researcher.get(admin + '/api/admin/sessions')).json();
+    const session = sessions.find((row: {participantId: string}) => row.participantId === participantId);
+    const url = `${admin}/api/admin/sessions/${session.id}`;
+    const detail = await (await researcher.get(url)).json();
+    expect(detail.questionnaire).toEqual(expect.arrayContaining([
+      expect.objectContaining({questionId: 'highest-degree', answer: 'Sonstiges'}),
+      expect.objectContaining({questionId: 'highest-degree-other', answer: 'Fachwirtin'}),
+      expect.objectContaining({questionId: 'education', answer: 'Sonstiges'}),
+      expect.objectContaining({questionId: 'education-other', answer: 'Berufsbegleitende Weiterbildung'}),
+    ]));
+
+    await page.getByRole('button', {name: 'Zurück'}).click();
+    await expect(educationDetail).toHaveValue('Berufsbegleitende Weiterbildung');
+    await education.getByRole('radio', {name: 'Bachelor'}).check();
+    await expect(educationDetail).toHaveCount(0);
+    await proceed(page);
+    const csv = await (await researcher.get(url + '/participants.csv')).text();
+    expect(csv).toContain('"highest-degree-other"');
+    expect(csv).toContain('"Fachwirtin"');
+    expect(csv).not.toContain('"education-other"');
+    expect(csv).not.toContain('Berufsbegleitende Weiterbildung');
+  } finally { await researcher.dispose(); }
+});
+
 test('Restricts the public proxy and retries a failed video without advancing', async ({page, playwright}) => {
   const researcher = await playwright.request.newContext();
   try {

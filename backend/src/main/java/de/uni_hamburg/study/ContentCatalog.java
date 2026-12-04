@@ -141,10 +141,10 @@ class ContentCatalog {
     }
 
     private static void checkQuestions(List<Question> questions) {
-        Set<String> ids = new HashSet<>();
+        Map<String, Question> previous = new HashMap<>();
         require(questions != null && questions.size() <= 30, "Ungültige Anzahl von Fragen.");
         for (Question q : questions) {
-            require(validId(q.id()) && ids.add(q.id()) && q.type() != null && q.label() != null && !q.label().isBlank(),
+            require(validId(q.id()) && !previous.containsKey(q.id()) && q.type() != null && q.label() != null && !q.label().isBlank(),
                     "Ungültige oder doppelte Frage.");
             if (Set.of(Field.DROPDOWN, Field.SINGLE_CHOICE, Field.MULTIPLE_CHOICE).contains(q.type())) {
                 require(!q.options().isEmpty() && q.options().size() <= 30 && new HashSet<>(q.options()).size() == q.options().size()
@@ -152,6 +152,15 @@ class ContentCatalog {
             }
             require(q.maxLength() == null || (q.maxLength() >= 1 && q.maxLength() <= 2000), "Ungültige Feldlänge.");
             require(q.min() == null || q.max() == null || q.min() <= q.max(), "Ungültiger Zahlenbereich.");
+            var condition = q.visibleWhen();
+            if (condition != null) {
+                var parent = previous.get(condition.questionId());
+                require(parent != null && parent.visibleWhen() == null
+                        && (parent.type() == Field.SINGLE_CHOICE || parent.type() == Field.DROPDOWN)
+                        && condition.option() != null && parent.options().contains(condition.option()),
+                        "Die Folgefrage benötigt eine frühere Auswahlfrage mit passender Antwortoption.");
+            }
+            previous.put(q.id(), q);
         }
     }
 

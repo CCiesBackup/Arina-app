@@ -1,5 +1,6 @@
 package de.uni_hamburg.study;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -15,8 +16,11 @@ final class Protocol {
     static final String GROUP_ONE_INTRO = "explanationEnabled";
     static final String GROUP_TWO_INTRO = "group2";
 
+    record VisibleWhen(String questionId, String option) {}
+
     record Question(String id, String label, Field type, boolean required, Integer min, Integer max,
-                    Integer maxLength, List<String> options) {
+                    Integer maxLength, List<String> options,
+                    @JsonInclude(JsonInclude.Include.NON_NULL) VisibleWhen visibleWhen) {
         Question {
             options = options == null ? List.of() : List.copyOf(options);
         }

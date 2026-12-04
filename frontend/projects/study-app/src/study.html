@@ -198,37 +198,39 @@
             @if (ready() && step.questions.length) {
               <fieldset class="step-fields" [disabled]="pending()">
                 @for (question of step.questions; track question.id) {
-                  <div class="question">
-                    @if (question.type === 'SINGLE_CHOICE' || question.type === 'MULTIPLE_CHOICE') {
-                      <fieldset>
-                        <legend>{{ question.label }} @if (question.required) { <span aria-label="Pflichtfeld">*</span> }</legend>
-                        @for (option of question.options; track option) {
-                          @if (question.type === 'SINGLE_CHOICE') {
-                            <label class="choice"><input type="radio" [name]="question.id" [formControlName]="question.id" [value]="option">{{ option }}</label>
-                          } @else {
-                            <label class="choice"><input type="checkbox" [checked]="checked(question, option)"
-                              (change)="pick(question, option, $any($event.target).checked)">{{ option }}</label>
+                  @if (form.controls[question.id].enabled) {
+                    <div class="question" [class.follow-up]="question.visibleWhen">
+                      @if (question.type === 'SINGLE_CHOICE' || question.type === 'MULTIPLE_CHOICE') {
+                        <fieldset>
+                          <legend>{{ question.label }} @if (question.required) { <span aria-label="Pflichtfeld">*</span> }</legend>
+                          @for (option of question.options; track option) {
+                            @if (question.type === 'SINGLE_CHOICE') {
+                              <label class="choice"><input type="radio" [name]="question.id" [formControlName]="question.id" [value]="option">{{ option }}</label>
+                            } @else {
+                              <label class="choice"><input type="checkbox" [checked]="checked(question, option)"
+                                (change)="pick(question, option, $any($event.target).checked)">{{ option }}</label>
+                            }
                           }
+                        </fieldset>
+                      } @else {
+                        <label [for]="question.id">{{ question.label }} @if (question.required) { <span aria-label="Pflichtfeld">*</span> }</label>
+                        @switch (question.type) {
+                          @case ('MULTILINE') { <textarea [id]="question.id" [formControlName]="question.id" [maxLength]="question.maxLength ?? 2000" [required]="question.required"></textarea> }
+                          @case ('DROPDOWN') {
+                            <select [id]="question.id" [formControlName]="question.id" [required]="question.required">
+                              <option [ngValue]="null">Bitte auswählen</option>
+                              @for (option of question.options; track option) { <option [value]="option">{{ option }}</option> }
+                            </select>
+                          }
+                          @case ('NUMBER') { <input type="number" step="1" [id]="question.id" [formControlName]="question.id" [min]="question.min ?? ''" [max]="question.max ?? ''" [required]="question.required"> }
+                          @default { <input type="text" [id]="question.id" [formControlName]="question.id" [maxLength]="question.maxLength ?? 2000" [required]="question.required" autocomplete="off"> }
                         }
-                      </fieldset>
-                    } @else {
-                      <label [for]="question.id">{{ question.label }} @if (question.required) { <span aria-label="Pflichtfeld">*</span> }</label>
-                      @switch (question.type) {
-                        @case ('MULTILINE') { <textarea [id]="question.id" [formControlName]="question.id" [maxLength]="question.maxLength ?? 2000" [required]="question.required"></textarea> }
-                        @case ('DROPDOWN') {
-                          <select [id]="question.id" [formControlName]="question.id" [required]="question.required">
-                            <option [ngValue]="null">Bitte auswählen</option>
-                            @for (option of question.options; track option) { <option [value]="option">{{ option }}</option> }
-                          </select>
-                        }
-                        @case ('NUMBER') { <input type="number" step="1" [id]="question.id" [formControlName]="question.id" [min]="question.min ?? ''" [max]="question.max ?? ''" [required]="question.required"> }
-                        @default { <input type="text" [id]="question.id" [formControlName]="question.id" [maxLength]="question.maxLength ?? 2000" [required]="question.required" autocomplete="off"> }
                       }
-                    }
-                    @if (form.controls[question.id].touched && form.controls[question.id].invalid) {
-                      <small class="invalid">Bitte geben Sie eine gültige Antwort ein.</small>
-                    }
-                  </div>
+                      @if (form.controls[question.id].touched && form.controls[question.id].invalid) {
+                        <small class="invalid">Bitte geben Sie eine gültige Antwort ein.</small>
+                      }
+                    </div>
+                  }
                 }
               </fieldset>
             }

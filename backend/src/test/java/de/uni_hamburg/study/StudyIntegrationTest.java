@@ -110,13 +110,22 @@ class StudyIntegrationTest {
                     .content(change(state, Map.of("field", seq == 2 ? "Sprachwissenschaft" : "Old"), seq))).andExpect(status().isNoContent());
         }
         assertThat(current(a).path("draft").path("field").asText()).isEqualTo("Sprachwissenschaft");
-        state = advance(a, state, questionnaire());
+        var detailedQuestionnaire = new java.util.HashMap<>(questionnaire());
+        detailedQuestionnaire.put("highest-degree", "Sonstiges");
+        detailedQuestionnaire.put("education", "Sonstiges");
+        mvc.perform(post("/api/study/session/advance").cookie(a).header("X-Study-Request", "1").contentType("application/json")
+                .content(change(state, detailedQuestionnaire, 3))).andExpect(status().isBadRequest());
+        detailedQuestionnaire.put("highest-degree-other", "Staatlich geprüfte Übersetzerin");
+        detailedQuestionnaire.put("education-other", "Berufsbegleitende Weiterbildung");
+        state = advance(a, state, detailedQuestionnaire);
         String reportId = db.queryForObject("select id::text from study_sessions where identifier='Study-007'", String.class);
         byte[] pdf = mvc.perform(get("/api/admin/sessions/" + reportId + "/report.pdf").session(admin).header("X-Study-Proxy", "researcher"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
         try (var doc = org.apache.pdfbox.Loader.loadPDF(pdf)) {
             assertThat(doc.getNumberOfPages()).isGreaterThan(2);
-            assertThat(new org.apache.pdfbox.text.PDFTextStripper().getText(doc)).contains("Study-007", "Gruppe 1", "Experimentelle Antworten");
+            assertThat(new org.apache.pdfbox.text.PDFTextStripper().getText(doc))
+                    .contains("Study-007", "Gruppe 1", "Experimentelle Antworten",
+                            "Staatlich geprüfte Übersetzerin", "Berufsbegleitende Weiterbildung");
         }
         mvc.perform(get("/api/admin/sessions/" + reportId + "/answers.csv").session(admin).header("X-Study-Proxy", "researcher"))
                 .andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.startsWith(
@@ -127,7 +136,10 @@ class StudyIntegrationTest {
                         org.hamcrest.Matchers.containsString("\"Study-007\";\"1\";\"1\";"),
                         org.hamcrest.Matchers.containsString("\"Group-2\";\"2\";\"1\";"))));
         mvc.perform(get("/api/admin/sessions/" + reportId + "/participants.csv").session(admin).header("X-Study-Proxy", "researcher"))
-                .andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.containsString("\"Study-007\",\"1\",")));
+                .andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.allOf(
+                        org.hamcrest.Matchers.containsString("\"Study-007\",\"1\","),
+                        org.hamcrest.Matchers.containsString("\"highest-degree-other\",\"Bitte geben Sie Ihren höchsten Bildungsabschluss an.\",\"Staatlich geprüfte Übersetzerin\""),
+                        org.hamcrest.Matchers.containsString("\"education-other\",\"Bitte beschreiben Sie Ihren aktuellen Bildungsstatus.\",\"Berufsbegleitende Weiterbildung\""))));
         mvc.perform(get("/api/admin/exports/events.csv").session(admin).header("X-Study-Proxy", "researcher"))
                 .andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.containsString("\"Group-2\",\"2\",")));
         assertThat(state.path("step").path("id").asText()).isEqualTo("explanation-5");
@@ -337,7 +349,7 @@ class StudyIntegrationTest {
         var steps = new ArrayList<>(original.steps());
         steps.set(1, new Protocol.Step("identify", Protocol.Type.PARTICIPANT_IDENTIFICATION, "Vor- und Nachname",
                 null, null, null, null, null, null, null, null, null,
-                List.of(new Protocol.Question("first-name", "Vorname", Protocol.Field.TEXT, true, null, null, 100, null)), null, null));
+                List.of(new Protocol.Question("first-name", "Vorname", Protocol.Field.TEXT, true, null, null, 100, null, null)), null, null));
         String oldConfiguration = data.preserve(new Protocol.Snapshot("1.2.2", original.questionnaireVersion(),
                 original.manifestVersion(), steps, original.assets(), original.illustrations()));
         db.update("""

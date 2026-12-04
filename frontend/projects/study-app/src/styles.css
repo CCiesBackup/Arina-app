@@ -92,6 +92,7 @@ study-page {
 .study-progress progress { grid-column: 1 / -1; }
 .step-fields { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
 .question { max-width: 38rem; margin: .85rem 0; }
+.question.follow-up { margin-inline-start: 1.25rem; }
 .question > label { display: block; margin-bottom: .35rem; }
 .question fieldset { border: 0; padding: 0; margin: 0; }
 .question legend { font-weight: 650; padding: 0; margin-bottom: .4rem; }

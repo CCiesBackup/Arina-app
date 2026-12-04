@@ -1,6 +1,6 @@
 {
   "id": "demographics-v1",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "finalized": true,
   "questions": [
     
@@ -44,6 +44,14 @@
         "Sonstiges"
       ]
     },
+    {
+      "id": "highest-degree-other",
+      "label": "Bitte geben Sie Ihren höchsten Bildungsabschluss an.",
+      "type": "TEXT",
+      "required": true,
+      "maxLength": 200,
+      "visibleWhen": { "questionId": "highest-degree", "option": "Sonstiges" }
+    },
 
     {
       "id": "education",
@@ -57,6 +65,14 @@
         "Promotion",
         "Sonstiges"
       ]
+    },
+    {
+      "id": "education-other",
+      "label": "Bitte beschreiben Sie Ihren aktuellen Bildungsstatus.",
+      "type": "TEXT",
+      "required": true,
+      "maxLength": 200,
+      "visibleWhen": { "questionId": "education", "option": "Sonstiges" }
     },
 
     {
