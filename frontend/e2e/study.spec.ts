@@ -342,10 +342,13 @@ test('Presents the introduction and illustrated explanations on desktop and mobi
 
     await jump(totalWithExplanation);
     await expect(page.getByRole('heading', {name: 'Vielen Dank für Ihre Teilnahme!'})).toBeVisible();
-    await expect(page.locator('.slide-note')).toContainText('unterschreiben Sie es handschriftlich');
-    await expect(page.locator('.slide-note')).toContainText('unterschriebenen Einverständniserklärung');
-    await expect(page.locator('.slide-note')).toContainText('arina.poluyanskaya@studium.uni-hamburg.de');
-    await expect(page.locator('.slide-note strong')).toHaveCount(0);
+    const closingItems = page.locator('.slide-copy ul > li');
+    await expect(closingItems).toHaveText([
+      'Falls Sie Fragen zur Studie haben, können Sie diese jetzt gerne stellen.',
+      'Bitte denken Sie daran, das Formular für die 15 € Aufwandsentschädigung vollständig auszufüllen, zu unterschreiben ' +
+        'und mit einer separaten Info zu Ihren Kontodaten an arina.poluyanskaya@studium.uni-hamburg.de zu schicken.',
+    ]);
+    await expect(closingItems.nth(1).locator('strong')).toHaveText('15 € Aufwandsentschädigung');
 
     await researcher.patch(admin + '/api/admin/settings', {headers, data: {explanationEnabled: false}});
     const fresh = await playwright.request.newContext({baseURL: test.info().project.use.baseURL});
